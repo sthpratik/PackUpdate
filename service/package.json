@@ -1,0 +1,33 @@
+{
+  "name": "packupdate-service",
+  "version": "1.0.0",
+  "description": "Express.js webhook service for PackUpdate - triggers package updates via CI/CD",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "ts-node src/index.ts",
+    "clean": "rm -rf dist"
+  },
+  "keywords": [
+    "npm",
+    "update",
+    "webhook",
+    "ci-cd",
+    "automation"
+  ],
+  "author": "Manish Shrestha",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^4.21.0",
+    "updatenpmpackages": "file:../node",
+    "uuid": "^11.0.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.0.0",
+    "@types/uuid": "^10.0.0",
+    "typescript": "^5.0.0",
+    "ts-node": "^10.9.0"
+  }
+}

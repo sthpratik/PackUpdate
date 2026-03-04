@@ -1,0 +1,56 @@
+services:
+  packupdate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: packupdate-service:latest
+    container_name: packupdate-service
+    restart: unless-stopped
+    ports:
+      - target: 3000
+        published: ${SERVICE_PORT:-3000}
+        mode: host
+    environment:
+      - NODE_ENV=${NODE_ENV:-production}
+      - PORT=3000
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - VERBOSE_LOGS=${VERBOSE_LOGS:-false}
+      - SAFE_MODE=${SAFE_MODE:-true}
+      
+      # Git platform configuration
+      - DEFAULT_PLATFORM=${DEFAULT_PLATFORM:-bitbucket-server}
+      - BITBUCKET_ENDPOINT=${BITBUCKET_ENDPOINT}
+      - DEFAULT_BASE_BRANCH=${DEFAULT_BASE_BRANCH:-develop}
+      - DEFAULT_REVIEWERS=${DEFAULT_REVIEWERS:-}
+
+      # API Key from Docker secret
+      - API_KEY=${API_KEY}
+      # Bitbucket token from Docker secret
+      - BITBUCKET_TOKEN=${BITBUCKET_TOKEN}
+    volumes:
+      # Mount SSH keys for git operations (optional)
+      - ${SSH_KEY_PATH:-./secrets/ssh}:/home/packupdate/.ssh:ro
+      # Mount .npmrc for private registry access
+      - ~/.npmrc:/home/packupdate/.npmrc:ro
+      # Workspace for temporary clones
+      - packupdate-workspace:/tmp/packupdate-workspace
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+
+volumes:
+  packupdate-workspace:
+

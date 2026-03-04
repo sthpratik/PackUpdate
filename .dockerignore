@@ -1,0 +1,47 @@
+# Git
+.git
+.gitignore
+
+# Node modules (will be installed during build)
+node_modules
+**/node_modules
+
+# Development files
+*.md
+!service/README.md
+docs/
+scripts/
+logs/
+
+# Python files
+python/
+*.py
+__pycache__/
+
+# Test files
+test-project/
+simple-test/
+*.test.ts
+*.spec.ts
+
+# MCP Server
+mcp-server/
+
+# IDE
+.vscode/
+.idea/
+
+# Secrets (handled separately)
+secrets/
+.env
+.env.*
+!.env.example
+
+# Build artifacts
+dist/
+build/
+
+# Misc
+*.log
+*.tar
+.DS_Store

@@ -123,14 +123,15 @@ export const getDependencyTree = (projectPath: string): Record<string, any> => {
 export const installPackage = (packageName: string, version: string, projectPath: string, quietMode: boolean): void => {
   log(`\nInstalling ${packageName}@${version}...`);
   
-  const result = spawnSync("npm", ["install", `${packageName}@${version}`], { 
+  // Use --include=dev to preserve devDependencies when NODE_ENV=production
+  const result = spawnSync("npm", ["install", "--include=dev", `${packageName}@${version}`], { 
     cwd: projectPath, 
     stdio: "pipe", // Always capture output for logging
     encoding: "utf-8"
   });
   
   // Log command details with full output
-  logCommand("npm", ["install", `${packageName}@${version}`], projectPath, result);
+  logCommand("npm", ["install", "--include=dev", `${packageName}@${version}`], projectPath, result);
   logPackageOperation("INSTALL", packageName, version, `Exit code: ${result.status}`);
   
   // Show output to console if not in quiet mode

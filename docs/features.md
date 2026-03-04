@@ -164,6 +164,15 @@ PackUpdate provides comprehensive package management capabilities with intellige
 
 ## 🔧 Automation & Integration
 
+### Docker Webhook Service
+- **REST API**: Trigger package updates via HTTP endpoints
+- **CI/CD Ready**: Designed for Jenkins, GitLab CI, GitHub Actions integration
+- **Async Processing**: Queue jobs and poll for completion
+- **Platform Webhooks**: Native Bitbucket and GitHub webhook support
+- **API Authentication**: Secure access with API keys or Bearer tokens
+- **Docker Compose**: Easy deployment with secrets management
+- **Job Tracking**: Monitor update status and history
+
 ### CI/CD Integration
 - **Quiet Mode**: Automation-friendly minimal console output
 - **Exit Codes**: Proper success/failure signaling for scripts

@@ -26,6 +26,14 @@ cd PackUpdate/mcp-server
 npm install && node test-mcp.js
 ```
 
+### Docker Service Local Test
+```bash
+cd PackUpdate
+docker-compose up -d
+curl http://localhost:3000/health
+docker-compose down  # Cleanup
+```
+
 ## Node.js Package Local Installation
 
 ### Method 1: Global Link (Recommended for Development)
@@ -157,7 +165,7 @@ python test-local.py
 
 # Test both versions
 cd PackUpdate
-./test-both.sh
+./scripts/test-both.sh
 ```
 
 ## MCP Server Local Testing
@@ -229,6 +237,33 @@ node test-mcp.js
 # Ask Q CLI: "What versions of PackUpdate are installed?"
 ```
 
+### For Docker Service Development
+
+```bash
+# 1. Make changes in service/src/
+# 2. Build TypeScript
+cd PackUpdate/service
+npm run build
+
+# 3. Run locally without Docker
+npm run dev
+
+# 4. Or rebuild and run with Docker
+cd PackUpdate
+docker-compose up --build -d
+
+# 5. Test endpoints
+curl http://localhost:3000/health
+curl -H "X-API-Key: $(cat secrets/api-key.txt)" \
+  http://localhost:3000/api/v1/jobs
+
+# 6. View logs
+docker-compose logs -f packupdate
+
+# 7. Cleanup
+docker-compose down
+```
+
 ## Cleanup After Testing
 
 ### Remove Node.js Local Installation
@@ -252,6 +287,23 @@ pip uninstall packupdate
 
 # Verify removal
 pip show packupdate  # Should show "Package not found"
+```
+
+### Remove Docker Service
+
+```bash
+# Stop and remove containers
+cd PackUpdate
+docker-compose down
+
+# Remove Docker image
+docker rmi packupdate-service:latest
+
+# Remove volumes (optional)
+docker volume rm packupdate_packupdate-workspace
+
+# Clean up secrets (development only)
+rm -f secrets/api-key.txt secrets/bitbucket-token.txt
 ```
 
 ## Troubleshooting Local Development

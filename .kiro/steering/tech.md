@@ -62,16 +62,16 @@ node index.js         # Run MCP server
 ### Testing
 ```bash
 # Test both implementations
-./test-both.sh
+./scripts/test-both.sh
 
 # Test automation features
-./test-automation.sh
+./scripts/test-automation.sh
 
 # Test minor-only updates
-./test-minor-only.sh
+./scripts/test-minor-only.sh
 
 # Test consistency between Node.js and Python
-./test-consistency.sh
+./scripts/test-consistency.sh
 ```
 
 ### Publishing

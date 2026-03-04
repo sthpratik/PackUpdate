@@ -46,7 +46,7 @@ export const parseCliArgs = (): CliArgs => {
     baseBranch: baseBranchArg ? baseBranchArg.split("=")[1] : process.env.PACKUPDATE_BASE_BRANCH || 'develop',
     featureBranch: featureBranchArg ? featureBranchArg.split("=")[1] : undefined,
     ticketNo: ticketNoArg ? ticketNoArg.split("=")[1] : undefined,
-    workspaceDir: workspaceDirArg ? workspaceDirArg.split("=")[1] : process.env.PACKUPDATE_WORKSPACE_DIR || './temp-updates',
+    workspaceDir: workspaceDirArg ? workspaceDirArg.split("=")[1] : process.env.PACKUPDATE_WORKSPACE_DIR || '/tmp/packupdate-workspace',
     reviewers: reviewersArg ? reviewersArg.split("=")[1] : process.env.PACKUPDATE_REVIEWERS
   };
 };

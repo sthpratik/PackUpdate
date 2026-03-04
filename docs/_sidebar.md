@@ -6,6 +6,7 @@
   - [Python Package](python.md)
 - **Automation**
   - [Git Automation](automation.md)
+  - [Docker Webhook Service](docker-service.md)
 - **MCP Integration**
   - [MCP Server](mcp-server.md)
   - [MCP Integration Guide](mcp-integration.md)

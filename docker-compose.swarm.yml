@@ -1,0 +1,62 @@
+# Docker Swarm deployment with external secrets
+# Usage: docker stack deploy -c docker-compose.swarm.yml packupdate
+
+services:
+  packupdate:
+    image: packupdate-service:latest
+    ports:
+      - target: 3000
+        published: ${SERVICE_PORT:-3000}
+        mode: ingress
+    environment:
+      - NODE_ENV=${NODE_ENV:-production}
+      - PORT=3000
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      
+      # Git platform configuration
+      - DEFAULT_PLATFORM=${DEFAULT_PLATFORM:-bitbucket-server}
+      - BITBUCKET_ENDPOINT=${BITBUCKET_ENDPOINT}
+      - DEFAULT_BASE_BRANCH=${DEFAULT_BASE_BRANCH:-develop}
+      - DEFAULT_REVIEWERS=${DEFAULT_REVIEWERS:-}
+
+      # API Key from Docker secret
+      - API_KEY_FILE=/run/secrets/API_KEY
+      # Bitbucket token from Docker secret
+      - BITBUCKET_TOKEN_FILE=/run/secrets/BITBUCKET_TOKEN
+    secrets:
+      - API_KEY
+      - BITBUCKET_TOKEN
+    volumes:
+      # Workspace for temporary clones
+      - packupdate-workspace:/tmp/packupdate-workspace
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    networks:
+      - packupdate-network
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+# External secrets (create with: docker secret create API_KEY ./secrets/api-key.txt)
+secrets:
+  API_KEY:
+    external: true
+  BITBUCKET_TOKEN:
+    external: true
+
+volumes:
+  packupdate-workspace:
+
+networks:
+  packupdate-network:
+    driver: overlay

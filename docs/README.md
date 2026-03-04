@@ -28,6 +28,10 @@ PackUpdate is a versatile tool designed to streamline and manage package updates
 - **[MCP Integration Guide](mcp-integration.md)** - Integration with AI assistants
 - **[Progress Logging](mcp-progress-logging.md)** - Real-time progress tracking
 
+### Automation & Deployment
+- **[Git Automation](automation.md)** - Automated Git workflows and PR creation
+- **[Docker Webhook Service](docker-service.md)** - REST API service for CI/CD integration
+
 ### Development
 - **[Local Development](local-development.md)** - Development setup and contribution guide
 
@@ -50,6 +54,7 @@ PackUpdate is a versatile tool designed to streamline and manage package updates
 - **Quiet Mode**: Automation-friendly operation
 - **CI/CD Integration**: Perfect for automated workflows
 - **MCP Server**: AI-powered analysis and recommendations
+- **Docker Webhook Service**: REST API for CI/CD pipeline triggers
 
 ## 🛠️ Quick Start
 

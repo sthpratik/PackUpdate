@@ -48,15 +48,21 @@ const getBitbucketSSHInfo = async (baseUrl: string, repository: string, token: s
 };
 
 /**
- * Get Bitbucket clone URL - use SSH with auto-detected port
+ * Get Bitbucket clone URL - use HTTPS with token authentication
  */
 const getBitbucketCloneUrl = async (baseUrl: string, repository: string, token?: string): Promise<string> => {
+  const normalizedUrl = normalizeBitbucketEndpoint(baseUrl);
+  const [workspace, repo] = repository.split('/');
+  
   if (token) {
-    const { hostname, port } = await getBitbucketSSHInfo(baseUrl, repository, token);
-    return `ssh://git@${hostname}:${port}/${repository.toLowerCase()}.git`;
+    // Use HTTPS with token authentication for Bitbucket Server
+    // Format: https://x-token-auth:{token}@hostname/scm/workspace/repo.git
+    const urlWithoutProtocol = normalizedUrl.replace('https://', '').replace('http://', '');
+    const encodedToken = encodeURIComponent(token);
+    return `https://x-token-auth:${encodedToken}@${urlWithoutProtocol}/scm/${workspace.toLowerCase()}/${repo.toLowerCase()}.git`;
   }
   
-  // Fallback without token
+  // Fallback without token (SSH)
   const hostname = baseUrl.replace('https://', '').replace('http://', '').replace(/\/.*$/, '');
   return `ssh://git@${hostname}:7999/${repository.toLowerCase()}.git`;
 };
@@ -172,9 +178,9 @@ export const setupWorkspace = async (config: AutomationConfig): Promise<GitOpera
       stdio: 'pipe' 
     });
     
-    // Install dependencies to ensure npm outdated works correctly
+    // Install dependencies (including devDependencies for build/test)
     log(`📦 Installing dependencies...`);
-    execSync('npm install', { 
+    execSync('npm install --include=dev', { 
       cwd: config.workspaceDir, 
       stdio: 'pipe' 
     });
@@ -306,6 +312,49 @@ ${allUpdated.map(([pkg, oldVer, newVer]) => `- ${pkg}: ${oldVer} → ${newVer}`)
 };
 
 /**
+ * Validate Bitbucket user exists
+ */
+const validateBitbucketUser = (endpoint: string, token: string, username: string): boolean => {
+  try {
+    // Try to find user by username or email
+    const searchUrl = `${endpoint}/rest/api/1.0/users?filter=${encodeURIComponent(username)}`;
+    const curlCommand = `curl -s -X GET "${searchUrl}" -H "Authorization: Bearer ${token}"`;
+    const result = execSync(curlCommand, { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] });
+    const response = JSON.parse(result);
+    
+    if (response.values && response.values.length > 0) {
+      // Check if any returned user matches the username or email
+      return response.values.some((user: any) => 
+        user.name === username || 
+        user.emailAddress === username ||
+        user.slug === username
+      );
+    }
+    return false;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Filter valid reviewers from list
+ */
+const filterValidReviewers = (endpoint: string, token: string, reviewers: string[]): string[] => {
+  const validReviewers: string[] = [];
+  
+  for (const reviewer of reviewers) {
+    if (validateBitbucketUser(endpoint, token, reviewer)) {
+      validReviewers.push(reviewer);
+      log(`  ✅ Reviewer valid: ${reviewer}`);
+    } else {
+      log(`  ⚠️  Reviewer not found, skipping: ${reviewer}`);
+    }
+  }
+  
+  return validReviewers;
+};
+
+/**
  * Create pull request via Bitbucket API
  */
 const createBitbucketPR = (config: AutomationConfig, prData: PullRequestData): Promise<GitOperationResult> => {
@@ -313,6 +362,14 @@ const createBitbucketPR = (config: AutomationConfig, prData: PullRequestData): P
     try {
       const [workspace, repo] = config.repository!.split('/');
       const apiUrl = getBitbucketApiUrl(config.endpoint!, config.repository!);
+      
+      // Validate and filter reviewers
+      let validReviewers: string[] = [];
+      if (prData.reviewers.length > 0) {
+        log(`🔍 Validating ${prData.reviewers.length} reviewer(s)...`);
+        validReviewers = filterValidReviewers(config.endpoint!, config.token!, prData.reviewers);
+        log(`  📋 ${validReviewers.length} valid reviewer(s) will be added`);
+      }
       
       const payload = {
         title: prData.title,
@@ -331,7 +388,7 @@ const createBitbucketPR = (config: AutomationConfig, prData: PullRequestData): P
             project: { key: workspace }
           }
         },
-        reviewers: prData.reviewers.map(username => ({ user: { name: username } }))
+        reviewers: validReviewers.map(username => ({ user: { name: username } }))
       };
       
       const curlCommand = `curl -X POST "${apiUrl}" \

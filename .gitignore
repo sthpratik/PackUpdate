@@ -196,3 +196,48 @@ cython_debug/
 
 # PyPI configuration file
 .pypirc
+
+# Docker
+*.tar
+
+# Secrets (keep example files)
+secrets/*
+!secrets/.gitkeep
+!secrets/*.example
+
+# Environment files (keep example)
+.env
+.env.local
+.env.*.local
+.env.production
+.env.development
+!.env.example
+
+# SSH Keys
+*.pem
+*.key
+id_rsa
+id_ed25519
+id_ecdsa
+*.pub
+
+# API tokens and credentials
+.token
+*.token
+credentials.json
+auth.json
+
+# Temporary workspaces
+temp-updates/
+packupdate-workspace/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Service build artifacts
+service/dist/
+scripts/
