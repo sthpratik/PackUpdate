@@ -1,6 +1,6 @@
 # PackUpdate Service Dockerfile
-# Uses Node.js 24.x to match local development environment
-FROM node:24-alpine AS builder
+# Uses Node.js 26 LTS (Lithium) to match local development
+FROM node:26-alpine AS builder
 
 WORKDIR /app
 
@@ -28,7 +28,7 @@ WORKDIR /app/service
 RUN npm ci && npm run build
 
 # Production image
-FROM node:24-alpine
+FROM node:26-alpine
 
 WORKDIR /app
 

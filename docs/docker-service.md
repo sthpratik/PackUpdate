@@ -1,6 +1,6 @@
 # Docker Webhook Service
 
-PackUpdate includes a Docker-based Express.js webhook service that enables triggering package updates from CI/CD pipelines, webhooks, and automated workflows.
+PackUpdate includes a Docker-based Express.js webhook service that enables triggering package updates from CI/CD pipelines, webhooks, and automated workflows. The image is built on **Node.js 26 LTS** (`node:26-alpine`).
 
 ## Overview
 
@@ -78,8 +78,33 @@ DEFAULT_REVIEWERS=reviewer1,reviewer2
 
 ### 3. Start the Service
 
+**Recommended:** pull the published image from GitHub Container Registry (GHCR). Compose uses `pull_policy: missing`, so Docker pulls only when the image is not already local.
+
 ```bash
-docker-compose up -d
+# Public package (no login needed once the package is public)
+docker compose pull
+docker compose up -d
+
+# Or one step: pull-if-missing, then start
+docker compose up -d
+```
+
+Image: `ghcr.io/sthpratik/packupdate:latest`  
+Override with `PACKUPDATE_IMAGE` / `PACKUPDATE_PULL_POLICY` in `.env` (see `.env.example`).
+
+**Private GHCR package** (default for new repos until you mark the package public):
+
+```bash
+# Create a classic PAT with read:packages (and write:packages if you publish)
+echo YOUR_GITHUB_TOKEN | docker login ghcr.io -u YOUR_GITHUB_USERNAME --password-stdin
+docker compose up -d
+```
+
+**Build locally instead of pulling:**
+
+```bash
+docker compose build
+docker compose up -d
 ```
 
 ### 4. Verify Health
@@ -97,6 +122,37 @@ Expected response:
   "uptime": 123.456
 }
 ```
+
+## GitHub Container Registry
+
+CI builds and pushes the service image on pushes to `main`, version tags (`v*`), and manual `workflow_dispatch`.
+
+| Item | Value |
+|------|--------|
+| Workflow | [`.github/workflows/docker-publish.yml`](../.github/workflows/docker-publish.yml) |
+| Registry | `ghcr.io` |
+| Image | `ghcr.io/sthpratik/packupdate` |
+| Tags | `latest` (on `main`), semver (`v1.2.3`), `sha-<short>` |
+
+### Run with `docker` only
+
+```bash
+docker pull ghcr.io/sthpratik/packupdate:latest
+
+docker run --rm -p 3000:3000 \
+  -e API_KEY=your-api-key \
+  -e BITBUCKET_TOKEN=your-token \
+  -e DEFAULT_PLATFORM=bitbucket-server \
+  -e BITBUCKET_ENDPOINT=https://your-bitbucket-server.com \
+  ghcr.io/sthpratik/packupdate:latest
+```
+
+### Make the package public (optional)
+
+1. Open https://github.com/sthpratik/PackUpdate/pkgs/container/packupdate  
+2. Package settings → Change visibility → Public  
+
+Until then, local machines need `docker login ghcr.io` as shown above.
 
 ## API Reference
 
@@ -468,10 +524,11 @@ trigger_update "WORKSPACE/my-repo" "JIRA-123"
 ```yaml
 services:
   packupdate:
+    image: ghcr.io/sthpratik/packupdate:latest
+    pull_policy: missing
     build:
       context: .
       dockerfile: Dockerfile
-    image: packupdate-service:latest
     container_name: packupdate-service
     restart: unless-stopped
     ports:

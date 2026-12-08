@@ -23,7 +23,7 @@ inclusion: always
 - **Entry Points**: Multiple CLI aliases (packUpdate, updatepkgs, updatenpmpackages)
 
 ### MCP Server (`/mcp-server`)
-- **Runtime**: Node.js 18+
+- **Runtime**: Node.js 26 LTS (Lithium)
 - **No build step**: Direct JavaScript execution
 - **Entry**: `index.js` with MCP protocol implementation
 

@@ -3,7 +3,7 @@
 
 services:
   packupdate:
-    image: packupdate-service:latest
+    image: ${PACKUPDATE_IMAGE:-ghcr.io/sthpratik/packupdate:latest}
     ports:
       - target: 3000
         published: ${SERVICE_PORT:-3000}

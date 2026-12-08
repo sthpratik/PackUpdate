@@ -30,6 +30,9 @@
   ],
   "author": "Manish Shrestha",
   "license": "ISC",
+  "engines": {
+    "node": ">=26.0.0"
+  },
   "devDependencies": {
     "@types/inquirer": "^9.0.0",
     "@types/node": "^25.0.10",

@@ -2,6 +2,13 @@
 
 This guide shows how to install and test PackUpdate locally without publishing to npm or PyPI.
 
+## Prerequisites
+
+- **Node.js 26 LTS** (Lithium). Current line: 26.14.x.
+  - With nvm: `nvm install` / `nvm use` (repo `.nvmrc` is `26`)
+  - Confirm: `node -v` → `v26.x.x`
+- Docker image builds use `node:26-alpine` (see root `Dockerfile`)
+
 ## Quick Reference
 
 ### Node.js Local Install

@@ -1,9 +1,11 @@
 services:
   packupdate:
+    # Prefer the published image; build locally only when you explicitly run `docker compose build`
+    image: ${PACKUPDATE_IMAGE:-ghcr.io/sthpratik/packupdate:latest}
+    pull_policy: ${PACKUPDATE_PULL_POLICY:-missing}
     build:
       context: .
       dockerfile: Dockerfile
-    image: packupdate-service:latest
     container_name: packupdate-service
     restart: unless-stopped
     ports:
