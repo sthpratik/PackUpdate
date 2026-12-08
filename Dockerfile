@@ -9,6 +9,7 @@ RUN apk add --no-cache git openssh-client
 
 # Copy the node package source
 COPY node/package*.json ./node/
+COPY node/.npmrc ./node/
 COPY node/src ./node/src/
 COPY node/tsconfig.json ./node/
 
@@ -19,6 +20,7 @@ RUN npm ci && npm run build
 # Copy the service source
 WORKDIR /app
 COPY service/package*.json ./service/
+COPY service/.npmrc ./service/
 COPY service/src ./service/src/
 COPY service/public ./service/public/
 COPY service/tsconfig.json ./service/
