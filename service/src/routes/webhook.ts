@@ -2,11 +2,10 @@
  * Webhook Routes for Package Update Triggers
  */
 import { Router, Request, Response, NextFunction } from 'express';
-import { UpdateService, UpdateRequest, UpdateStatus } from '../services/updateService';
+import { updateService, UpdateRequest } from '../services/updateService';
 import { logger } from '../utils/logger';
 
 export const webhookRouter = Router();
-const updateService = new UpdateService();
 
 interface UpdateRequestBody {
   repository: string;
@@ -61,7 +60,9 @@ webhookRouter.post('/update', async (req: Request, res: Response, next: NextFunc
         status: 'accepted',
         message: 'Update job queued',
         jobId,
-        checkStatusUrl: `/api/v1/status/${jobId}`
+        checkStatusUrl: `/api/v1/status/${jobId}`,
+        reportUrl: `/reports/${jobId}`,
+        llmContextUrl: `/reports/${jobId}.md`
       });
       return;
     }
@@ -155,7 +156,9 @@ webhookRouter.post('/webhook/bitbucket', async (req: Request, res: Response, nex
       status: 'accepted',
       message: 'Update job queued from Bitbucket webhook',
       jobId,
-      repository
+      repository,
+      reportUrl: `/reports/${jobId}`,
+      llmContextUrl: `/reports/${jobId}.md`
     });
     
   } catch (error) {
@@ -216,7 +219,9 @@ webhookRouter.post('/webhook/github', async (req: Request, res: Response, next: 
       status: 'accepted',
       message: 'Update job queued from GitHub webhook',
       jobId,
-      repository
+      repository,
+      reportUrl: `/reports/${jobId}`,
+      llmContextUrl: `/reports/${jobId}.md`
     });
     
   } catch (error) {

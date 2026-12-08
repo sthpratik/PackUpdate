@@ -109,7 +109,7 @@ Host your-bitbucket-server.com
     IdentityFile ~/.ssh/id_rsa
 ```
 
-For detailed SSH setup instructions, see the [Automation Documentation](https://sthpratik.github.io/PackUpdate/#/automation).
+For detailed SSH setup instructions, see the [Automation Documentation](https://sthpratik.github.io/PackUpdate/guide.html#/automation).
 
 ### Automation Examples
 
@@ -332,7 +332,7 @@ updatepkgs --interactive --update-version=minor
 This comprehensive Node.js package provides enterprise-grade dependency management with safety, intelligence, and automation capabilities.
 
 ## 📚 Documentation
-Full documentation is available at: [PackUpdate Docs](https://sthpratik.github.io/PackUpdate/#/)
+Full documentation is available at: [PackUpdate Docs](https://sthpratik.github.io/PackUpdate/guide.html#/)
 
 Or serve locally:
 ```bash
@@ -359,4 +359,4 @@ This project is licensed under the MIT License - see the [LICENSE](https://githu
 ## 🐛 Issues & Support
 - Report bugs: [GitHub Issues](https://github.com/sthpratik/PackUpdate/issues)
 - Feature requests: [GitHub Discussions](https://github.com/sthpratik/PackUpdate/discussions)
-- Documentation: [PackUpdate Docs](https://sthpratik.github.io/PackUpdate/#/)
+- Documentation: [PackUpdate Docs](https://sthpratik.github.io/PackUpdate/guide.html#/)

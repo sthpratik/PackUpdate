@@ -147,6 +147,6 @@ if [ "$choice" != "all" ]; then
 fi
 
 echo -e "\n📚 For more examples and documentation:"
-echo "https://sthpratik.github.io/PackUpdate/#/automation"
+echo "https://sthpratik.github.io/PackUpdate/guide.html#/automation"
 
 echo -e "\n✅ Ready to automate your package updates!"

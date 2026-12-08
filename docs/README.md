@@ -1,6 +1,6 @@
 # PackUpdate Documentation
 
-Welcome to PackUpdate - a comprehensive package management solution with intelligent automation, safety mechanisms, and AI integration.
+Welcome to PackUpdate: package updates with safety checks, reports, and MCP. Site home: [PackUpdate](index.html).
 
 ## 🚀 What is PackUpdate?
 

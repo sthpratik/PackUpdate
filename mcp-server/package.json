@@ -26,7 +26,7 @@
     "url": "https://github.com/sthpratik/PackUpdate.git",
     "directory": "mcp-server"
   },
-  "homepage": "https://sthpratik.github.io/PackUpdate/#/./mcp-server",
+  "homepage": "https://sthpratik.github.io/PackUpdate/guide.html#/mcp-server",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.24.3"
   },

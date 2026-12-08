@@ -1,4 +1,4 @@
-# [PackUpdate](https://sthpratik.github.io/PackUpdate/#/)
+# [PackUpdate](https://sthpratik.github.io/PackUpdate/)
 
 PackUpdate is a versatile tool designed to streamline and manage package updates efficiently. It is available as both a Node.js and Python package, catering to developers across different ecosystems.
 
@@ -7,7 +7,7 @@ PackUpdate is a versatile tool designed to streamline and manage package updates
 **Quick Start:**
 - **Node.js**: `npm install -g updatenpmpackages` → `updatepkgs --help`
 - **Python**: `pip install packUpdate` → `updatepkgs --help`
-- **Documentation**: [https://sthpratik.github.io/PackUpdate/#/](https://sthpratik.github.io/PackUpdate/#/)
+- **Documentation**: [https://sthpratik.github.io/PackUpdate/guide.html#/](https://sthpratik.github.io/PackUpdate/guide.html#/)
 
 ## Features
 - Easy package management with modular architecture
@@ -55,26 +55,26 @@ packUpdate/
     └── report_service.py   # Report generation
 ```
 
-For detailed architectural diagrams and system design, visit the [Architecture Documentation](https://sthpratik.github.io/PackUpdate/#/./architecture).
+For detailed architectural diagrams and system design, visit the [Architecture Documentation](https://sthpratik.github.io/PackUpdate/guide.html#/architecture).
 
 ## Installation and Usage
 
 ### Node.js Package
 PackUpdate is available as a global Node.js package named `updatepackages`. It helps developers update their Node.js project dependencies efficiently.
 
-For detailed instructions, visit the [Node.js Package README](https://sthpratik.github.io/PackUpdate/#/./nodejs).
+For detailed instructions, visit the [Node.js Package README](https://sthpratik.github.io/PackUpdate/guide.html#/nodejs).
 
 ### Python Package
 PackUpdate is also available as a Python package. It provides similar functionality for managing and updating Node.js project dependencies using Python.
 
-For detailed instructions, visit the [Python Package README](https://sthpratik.github.io/PackUpdate/#/./python).
+For detailed instructions, visit the [Python Package README](https://sthpratik.github.io/PackUpdate/guide.html#/python).
 
 ### MCP Server
 PackUpdate includes an MCP (Model Context Protocol) server that allows AI assistants to update packages automatically with real-time progress logging.
 
-For setup and usage instructions, visit the [MCP Server Documentation](https://sthpratik.github.io/PackUpdate/#/./mcp-server).
+For setup and usage instructions, visit the [MCP Server Documentation](https://sthpratik.github.io/PackUpdate/guide.html#/mcp-server).
 
-For Q CLI integration with progress logging, see the [MCP Integration Guide](https://sthpratik.github.io/PackUpdate/#/./mcp-integration).
+For Q CLI integration with progress logging, see the [MCP Integration Guide](https://sthpratik.github.io/PackUpdate/guide.html#/mcp-integration).
 
 ## New Features
 

@@ -1,7 +1,7 @@
 /**
  * Package update orchestration
  */
-import { UpdateResult } from "../types";
+import { UpdateResult, PackageAttempt } from "../types";
 import { log, writeLog } from "../utils/logger";
 import { getOutdatedPackages, getDependencyTree, installPackage } from "./packageService";
 import { resolveUpdateOrder } from "./dependencyService";
@@ -56,17 +56,20 @@ export const updatePackagesInPass = (
 
   const updated: [string, string, string][] = [];
   const failed: string[] = [];
+  const detailsList: PackageAttempt[] = [];
 
   for (const pkg of updateOrder) {
     const details = outdatedPackages[pkg];
     const { current, wanted, latest } = details;
     const originalVersion = current; // Store the actual original version
     const isSafe = safePackages.includes(pkg);
+    const risk: 'safe' | 'risky' = isSafe ? 'safe' : 'risky';
 
-    log(`\n${isSafe ? '✅' : '⚠️'} Updating ${pkg} (${isSafe ? 'safe' : 'risky'})...`);
+    log(`\n${isSafe ? '✅' : '⚠️'} Updating ${pkg} (${risk})...`);
     
     let finalVersion = originalVersion;
     let updateSuccessful = false;
+    let lastError: string | undefined;
 
     if (safeMode) {
       // Try latest → wanted → current (with tests after each)
@@ -80,6 +83,7 @@ export const updatePackagesInPass = (
         updateSuccessful = true;
         log(`  ✅ Latest version ${latest} works!`);
       } catch (error) {
+        lastError = error instanceof Error ? error.message : String(error);
         log(`  ❌ Latest version ${latest} failed: ${error}`);
         
         // Try wanted version
@@ -92,6 +96,7 @@ export const updatePackagesInPass = (
             updateSuccessful = true;
             log(`  ✅ Wanted version ${wanted} works!`);
           } catch (error) {
+            lastError = error instanceof Error ? error.message : String(error);
             log(`  ❌ Wanted version ${wanted} failed: ${error}`);
           }
         }
@@ -105,8 +110,19 @@ export const updatePackagesInPass = (
             finalVersion = originalVersion;
             log(`  ✅ Reverted to original version ${originalVersion}`);
           } catch (error) {
+            const revertErr = error instanceof Error ? error.message : String(error);
             log(`  ❌ Even revert failed: ${error}`);
             failed.push(pkg);
+            detailsList.push({
+              name: pkg,
+              current: originalVersion,
+              wanted,
+              latest,
+              finalVersion: originalVersion,
+              status: 'failed',
+              risk,
+              error: `${lastError || 'Update failed'}; revert failed: ${revertErr}`
+            });
             writeLog(`FAILED: ${pkg} update failed completely`);
             continue;
           }
@@ -119,10 +135,21 @@ export const updatePackagesInPass = (
         finalVersion = latest;
         updateSuccessful = true;
       } catch (error) {
+        lastError = error instanceof Error ? error.message : String(error);
         const errorMsg = `Failed to update ${pkg}: ${error}`;
         console.error(errorMsg);
         writeLog(`ERROR: ${errorMsg}`);
         failed.push(pkg);
+        detailsList.push({
+          name: pkg,
+          current: originalVersion,
+          wanted,
+          latest,
+          finalVersion: originalVersion,
+          status: 'failed',
+          risk,
+          error: lastError
+        });
         writeLog(`FAILED: ${pkg} update failed`);
         continue;
       }
@@ -131,15 +158,34 @@ export const updatePackagesInPass = (
     // Only add to updated list if version actually changed
     if (updateSuccessful && finalVersion !== originalVersion) {
       updated.push([pkg, originalVersion, finalVersion]);
-      writeLog(`SUCCESS: Updated ${pkg} from ${originalVersion} to ${finalVersion} (${isSafe ? 'safe' : 'risky'})`);
+      detailsList.push({
+        name: pkg,
+        current: originalVersion,
+        wanted,
+        latest,
+        finalVersion,
+        status: 'updated',
+        risk
+      });
+      writeLog(`SUCCESS: Updated ${pkg} from ${originalVersion} to ${finalVersion} (${risk})`);
       log(`${pkg} updated successfully from ${originalVersion} to ${finalVersion}.`);
     } else if (finalVersion === originalVersion) {
+      detailsList.push({
+        name: pkg,
+        current: originalVersion,
+        wanted,
+        latest,
+        finalVersion: originalVersion,
+        status: 'reverted',
+        risk,
+        error: lastError
+      });
       log(`${pkg} remains at original version ${originalVersion}.`);
       // Don't add to updated list if no change occurred
     }
   }
 
-  return { updated, failed };
+  return { updated, failed, details: detailsList };
 };
 
 /**

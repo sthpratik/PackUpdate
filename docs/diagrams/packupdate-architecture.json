@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "PackUpdate: how package updates run",
+    "locale": "en",
+    "output": "packupdate-architecture.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/sthpratik/PackUpdate",
+      "provider": "github",
+      "revision": "48d4a870aa4ea3e0412def12e3d20d95cfc7eabd"
+    },
+    "views": [
+      {
+        "id": "primary-update",
+        "label": "Primary update path",
+        "focus": ["operator", "cli", "entry", "update", "packages", "npm"],
+        "note": "CLI drives updatePackages through updateService and packageService to the npm registry."
+      },
+      {
+        "id": "ai-and-webhook",
+        "label": "MCP and webhook entry",
+        "focus": ["operator", "mcp", "webhook", "entry"],
+        "note": "AI assistants and CI webhooks reuse the same orchestrator as the CLI."
+      },
+      {
+        "id": "safety-and-git",
+        "label": "Safety and automation",
+        "focus": ["entry", "update", "test", "report", "automation", "git"],
+        "note": "Safe mode validates with tests; reports summarize risk; automation clones, updates, and opens a PR."
+      }
+    ]
+  },
+  "components": [
+    {
+      "id": "operator",
+      "type": "external",
+      "label": "Operator",
+      "sublabel": "Dev / CI / AI",
+      "pos": [40, 300],
+      "size": [130, 64]
+    },
+    {
+      "id": "cli",
+      "type": "frontend",
+      "label": "updatepkgs CLI",
+      "sublabel": "Node or Python",
+      "pos": [230, 300],
+      "size": [140, 64],
+      "sources": [{ "path": "node/src/updatePackages.ts", "label": "CLI entry" }]
+    },
+    {
+      "id": "mcp",
+      "type": "backend",
+      "label": "MCP server",
+      "sublabel": "AI tools",
+      "pos": [230, 140],
+      "size": [140, 64],
+      "sources": [{ "path": "mcp-server/index.js", "label": "MCP" }]
+    },
+    {
+      "id": "webhook",
+      "type": "backend",
+      "label": "Webhook service",
+      "sublabel": "Docker REST",
+      "pos": [230, 460],
+      "size": [140, 64],
+      "sources": [{ "path": "service/src/routes/webhook.ts", "label": "webhook" }]
+    },
+    {
+      "id": "entry",
+      "type": "backend",
+      "label": "updatePackages",
+      "sublabel": "orchestrator",
+      "pos": [440, 300],
+      "size": [150, 64],
+      "tag": "route ops",
+      "sources": [{ "path": "node/src/updatePackages.ts", "label": "orchestrator" }]
+    },
+    {
+      "id": "update",
+      "type": "backend",
+      "label": "updateService",
+      "sublabel": "Latest → Wanted → Revert",
+      "pos": [660, 300],
+      "size": [160, 64],
+      "sources": [{ "path": "node/src/services/updateService.ts", "label": "update" }]
+    },
+    {
+      "id": "packages",
+      "type": "backend",
+      "label": "packageService",
+      "sublabel": "npm install / outdated",
+      "pos": [880, 300],
+      "size": [160, 64],
+      "sources": [{ "path": "node/src/services/packageService.ts", "label": "packages" }]
+    },
+    {
+      "id": "npm",
+      "type": "external",
+      "label": "npm registry",
+      "sublabel": "package source",
+      "pos": [1100, 300],
+      "size": [140, 64]
+    },
+    {
+      "id": "test",
+      "type": "backend",
+      "label": "testService",
+      "sublabel": "build / test",
+      "pos": [660, 140],
+      "size": [160, 64],
+      "sources": [{ "path": "node/src/services/testService.ts", "label": "test" }]
+    },
+    {
+      "id": "report",
+      "type": "backend",
+      "label": "reportService",
+      "sublabel": "security + risk",
+      "pos": [440, 140],
+      "size": [150, 64],
+      "sources": [{ "path": "node/src/services/reportService.ts", "label": "report" }]
+    },
+    {
+      "id": "automation",
+      "type": "backend",
+      "label": "automationService",
+      "sublabel": "clone → update → PR",
+      "pos": [660, 460],
+      "size": [160, 64],
+      "sources": [{ "path": "node/src/services/automationService.ts", "label": "automation" }]
+    },
+    {
+      "id": "git",
+      "type": "cloud",
+      "label": "Git hosts",
+      "sublabel": "GitHub / GitLab / BB",
+      "pos": [880, 460],
+      "size": [160, 64]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "PackUpdate runtime",
+      "wraps": ["cli", "mcp", "webhook", "entry", "update", "packages", "test", "report", "automation"]
+    }
+  ],
+  "connections": [
+    { "id": "op-cli", "from": "operator", "to": "cli", "label": "run CLI", "variant": "emphasis" },
+    { "id": "op-mcp", "from": "operator", "to": "mcp", "label": "MCP tools", "fromSide": "top", "toSide": "left" },
+    { "id": "op-webhook", "from": "operator", "to": "webhook", "label": "HTTP webhook", "variant": "dashed", "fromSide": "bottom", "toSide": "left" },
+    { "id": "cli-entry", "from": "cli", "to": "entry" },
+    { "id": "mcp-entry", "from": "mcp", "to": "entry", "label": "invoke", "fromSide": "right", "toSide": "top" },
+    { "id": "webhook-entry", "from": "webhook", "to": "entry", "label": "trigger", "variant": "dashed", "fromSide": "right", "toSide": "bottom", "labelDx": -56 },
+    { "id": "entry-update", "from": "entry", "to": "update", "label": "update ops", "variant": "emphasis" },
+    { "id": "entry-report", "from": "entry", "to": "report", "label": "report", "fromSide": "top", "toSide": "bottom", "labelDy": -40 },
+    { "id": "entry-auto", "from": "entry", "to": "automation", "label": "automate", "fromSide": "bottom", "toSide": "top" },
+    { "id": "update-pkg", "from": "update", "to": "packages", "label": "install", "labelDy": 56 },
+    { "id": "update-test", "from": "update", "to": "test", "label": "safe mode", "fromSide": "top", "toSide": "bottom" },
+    { "id": "pkg-npm", "from": "packages", "to": "npm" },
+    { "id": "auto-git", "from": "automation", "to": "git", "label": "SSH + PR API", "labelDy": 56 }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Entry points",
+      "items": [
+        "updatepkgs CLI (Node or Python)",
+        "MCP server for AI assistants",
+        "Docker webhook service for CI"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "How an update runs",
+      "items": [
+        "updatePackages routes the operation",
+        "updateService applies Latest → Wanted → Revert",
+        "packageService talks to the npm registry"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Safety and delivery",
+      "items": [
+        "testService validates after each safe update",
+        "reportService surfaces security and breaking-change risk",
+        "automationService clones, updates, pushes, and opens a PR"
+      ]
+    }
+  ]
+}

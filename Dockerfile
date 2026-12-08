@@ -20,6 +20,7 @@ RUN npm ci && npm run build
 WORKDIR /app
 COPY service/package*.json ./service/
 COPY service/src ./service/src/
+COPY service/public ./service/public/
 COPY service/tsconfig.json ./service/
 
 # Build the service
@@ -41,6 +42,7 @@ COPY --from=builder /app/node/node_modules ./node/node_modules/
 
 # Copy built service
 COPY --from=builder /app/service/dist ./service/dist/
+COPY --from=builder /app/service/public ./service/public/
 COPY --from=builder /app/service/package*.json ./service/
 COPY --from=builder /app/service/node_modules ./service/node_modules/
 

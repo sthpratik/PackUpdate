@@ -241,3 +241,4 @@ packupdate-workspace/
 # Service build artifacts
 service/dist/
 scripts/
+.hallmark/

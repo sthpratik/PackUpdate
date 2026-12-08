@@ -98,6 +98,9 @@ const executeUpdateProcess = (
  */
 const executeAutomationWorkflow = async (cliArgs: any): Promise<void> => {
   const config = createAutomationConfig(cliArgs);
+  const allResults: UpdateResult[] = [];
+  let createdPrUrl: string | undefined;
+  let workspaceReady = false;
   
   try {
     // Validate configuration
@@ -113,6 +116,7 @@ const executeAutomationWorkflow = async (cliArgs: any): Promise<void> => {
     if (!setupResult.success) {
       throw new Error(setupResult.message);
     }
+    workspaceReady = true;
     
     // Generate initial report in the cloned repository
     log("\n📊 Generating pre-update report...");
@@ -154,7 +158,6 @@ const executeAutomationWorkflow = async (cliArgs: any): Promise<void> => {
     
     log("🛡️  Safe mode enabled for automation - tests will run after each update");
     
-    const allResults: UpdateResult[] = [];
     for (let i = 0; i < passes; i++) {
       log(`\n=== Pass ${i + 1} ===`);
       const result = updatePackagesInPass(reportPath, safeMode, minorOnly, quietMode);
@@ -189,6 +192,7 @@ const executeAutomationWorkflow = async (cliArgs: any): Promise<void> => {
     // Create pull request
     const prResult = await createPullRequest(config, allResults, reportData);
     if (prResult.success && prResult.prUrl) {
+      createdPrUrl = prResult.prUrl;
       log(`✅ Pull request created: ${prResult.prUrl}`);
     } else {
       log(`⚠️  ${prResult.message}`);
@@ -203,6 +207,45 @@ const executeAutomationWorkflow = async (cliArgs: any): Promise<void> => {
     log(`❌ Automation workflow failed: ${error}`);
     throw error;
   } finally {
+    // Emit structured summary for the Express report service before cleaning up workspace
+    if (process.env.PACKUPDATE_RESULT_FILE) {
+      try {
+        const attempts = allResults.flatMap((r) => r.details || []);
+        const passed = attempts
+          .filter((a) => a.status === 'updated')
+          .map((a) => ({ name: a.name, from: a.current, to: a.finalVersion, risk: a.risk }));
+        const failed = attempts
+          .filter((a) => a.status === 'failed' || a.status === 'reverted')
+          .map((a) => ({
+            name: a.name,
+            current: a.current,
+            wanted: a.wanted,
+            latest: a.latest,
+            status: a.status,
+            risk: a.risk,
+            error: a.error
+          }));
+        const remainingMap = workspaceReady ? getOutdatedPackages(config.workspaceDir, cliArgs.minorOnly) : {};
+        const remaining = Object.entries(remainingMap).map(([name, info]) => {
+          const curMajor = parseInt((info.current || '0').split('.')[0], 10);
+          const latMajor = parseInt((info.latest || '0').split('.')[0], 10);
+          return {
+            name,
+            current: info.current,
+            wanted: info.wanted,
+            latest: info.latest,
+            isMajor: !Number.isNaN(curMajor) && !Number.isNaN(latMajor) && latMajor > curMajor
+          };
+        });
+        fs.writeFileSync(
+          process.env.PACKUPDATE_RESULT_FILE,
+          JSON.stringify({ passed, failed, remaining, prUrl: createdPrUrl }, null, 2),
+          'utf-8'
+        );
+      } catch {
+        // Never fail cleanup if structured report write fails
+      }
+    }
     // Always cleanup workspace
     cleanupWorkspace(config);
   }

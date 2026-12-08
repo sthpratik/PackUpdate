@@ -4,6 +4,16 @@
 
 PackUpdate features a **modular, KISS-compliant architecture** with comprehensive safety mechanisms, AI integration capabilities, intelligent package management features, and complete Git automation workflows.
 
+## How it works
+
+Interactive Archify diagram of entry points, the `updatePackages` orchestrator, core services, npm, and Git hosts:
+
+<a href="diagrams/packupdate-architecture.html" target="_blank" rel="noopener">Open interactive architecture diagram</a>
+
+<iframe src="diagrams/packupdate-architecture.html" title="PackUpdate architecture" style="width:100%;min-height:720px;border:1px solid #333;background:#0b0f0c;" loading="lazy"></iframe>
+
+Source spec: <a href="diagrams/packupdate-architecture.json" target="_blank" rel="noopener">diagrams/packupdate-architecture.json</a>.
+
 ## Core Principles
 
 ### KISS Architecture
@@ -150,8 +160,6 @@ packUpdate/
     ├── version_service.py  # Project version management
     └── cleanup_service.py  # Package cleanup & optimization
 ```
-    └── cleanup_service.py  # Package cleanup operations
-```
 
 ### Cross-Platform Consistency
 - **Identical Functionality**: Same features across Node.js and Python
@@ -177,8 +185,8 @@ graph TD
     J --> K[Smart Update Algorithm]
     
     K --> L{Safe Mode?}
-    L -->|Yes| M[Try Latest → Wanted → Revert]
-    L -->|No| N[Try Latest Only]
+    L -->|Yes| M["Try Latest -> Wanted -> Revert"]
+    L -->|No| N["Try Latest Only"]
     
     M --> O[Run Tests After Each]
     N --> P[Install Package]
@@ -477,21 +485,23 @@ sequenceDiagram
     CLI-->>User: Display Summary
 ```
 
-## Logging Architecture
-    A[Console Output] --> B[log()]
+## Logging call graph
+```mermaid
+graph TD
+    A[Console Output] --> B["log()"]
     B --> C[Console Display]
     B --> D[Detailed Log]
-    
-    E[High-Level Events] --> F[writeLog()]
+
+    E[High-Level Events] --> F["writeLog()"]
     F --> G[Summary Log]
-    
-    H[Command Execution] --> I[logCommand()]
+
+    H[Command Execution] --> I["logCommand()"]
     I --> D
-    
-    J[Package Operations] --> K[logPackageOperation()]
+
+    J[Package Operations] --> K["logPackageOperation()"]
     K --> D
-    
-    L[Test Results] --> M[logTestExecution()]
+
+    L[Test Results] --> M["logTestExecution()"]
     M --> D
 ```
 

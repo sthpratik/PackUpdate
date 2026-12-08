@@ -450,10 +450,10 @@ node test-verbose.js
 
 ## Documentation
 
-- [MCP Server Setup](https://sthpratik.github.io/PackUpdate/#/./mcp-server)
-- [Q CLI Integration](https://sthpratik.github.io/PackUpdate/#/./mcp-integration)
-- [Progress Logging](https://sthpratik.github.io/PackUpdate/#/./mcp-progress-logging)
-- [Automation Guide](https://sthpratik.github.io/PackUpdate/#/./automation)
+- [MCP Server Setup](https://sthpratik.github.io/PackUpdate/guide.html#/mcp-server)
+- [Q CLI Integration](https://sthpratik.github.io/PackUpdate/guide.html#/mcp-integration)
+- [Progress Logging](https://sthpratik.github.io/PackUpdate/guide.html#/mcp-progress-logging)
+- [Automation Guide](https://sthpratik.github.io/PackUpdate/guide.html#/automation)
 
 ## License
 

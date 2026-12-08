@@ -2,45 +2,140 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>PackUpdate Documentation</title>
-  <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
-  <meta name="description" content="Documentation for PackUpdate - A versatile tool for managing package updates.">
-  <meta name="viewport" content="width=device-width, minimum-scale=1.0, minimum-scale=1.0">
-  <link rel="stylesheet" href="//cdn.jsdelivr.net/npm/docsify@4/lib/themes/vue.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PackUpdate</title>
+  <meta name="description" content="Safe, intelligent package updates for Node.js and Python, with MCP and CI automation.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wdth,wght@75..112.5,400..700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles/landing.css">
 </head>
 <body>
-  <div id="app"></div>
+  <header class="container site-nav">
+    <a class="wordmark" href="./">PackUpdate</a>
+    <ul class="nav-links">
+      <li><a href="guide.html">Docs</a></li>
+      <li><a href="guide.html#/features">Features</a></li>
+      <li><a href="https://github.com/sthpratik/PackUpdate">GitHub</a></li>
+    </ul>
+  </header>
+
+  <main>
+    <section class="container hero">
+      <div>
+        <h1>Update packages without the blast radius</h1>
+        <p class="lead">Safe dependency updates for Node and Python, with rollback and MCP.</p>
+        <div class="actions">
+          <a class="btn btn--primary" href="guide.html">Read the docs</a>
+          <a class="btn" href="https://github.com/sthpratik/PackUpdate">GitHub</a>
+        </div>
+      </div>
+
+      <div class="well" data-install>
+        <div class="well-tabs" role="tablist" aria-label="Install with">
+          <button type="button" role="tab" id="tab-npm" aria-selected="true" aria-controls="panel-npm" data-tab="npm">npm</button>
+          <button type="button" role="tab" id="tab-pip" aria-selected="false" aria-controls="panel-pip" data-tab="pip">pip</button>
+        </div>
+        <div class="session-row" id="panel-npm" role="tabpanel" aria-labelledby="tab-npm">
+          <pre class="session"><span class="prompt">$ </span>npm install -g <span class="arg">updatenpmpackages</span>
+<span class="prompt">$ </span>updatepkgs <span class="arg">--help</span></pre>
+          <button type="button" class="copy" data-copy="npm install -g updatenpmpackages">Copy</button>
+        </div>
+        <div class="session-row" id="panel-pip" role="tabpanel" aria-labelledby="tab-pip" hidden>
+          <pre class="session"><span class="prompt">$ </span>pip install <span class="arg">packUpdate</span>
+<span class="prompt">$ </span>updatepkgs <span class="arg">--help</span></pre>
+          <button type="button" class="copy" data-copy="pip install packUpdate">Copy</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="container section">
+      <h2>Reference</h2>
+      <ul class="ref-list">
+        <li>
+          <a href="guide.html#/nodejs">nodejs</a>
+          <span>Global CLI for npm projects: safe, minor-only, interactive</span>
+        </li>
+        <li>
+          <a href="guide.html#/python">python</a>
+          <span>Same workflow from a Python package</span>
+        </li>
+        <li>
+          <a href="guide.html#/mcp-server">mcp-server</a>
+          <span>AI assistants update packages with live progress</span>
+        </li>
+        <li>
+          <a href="guide.html#/docker-service">docker-service</a>
+          <span>Webhook API for CI/CD triggers</span>
+        </li>
+        <li>
+          <a href="guide.html#/architecture">architecture</a>
+          <span>Modular services, logging, and safety path</span>
+        </li>
+        <li>
+          <a href="diagrams/packupdate-architecture.html">architecture diagram</a>
+          <span>Interactive map of CLI, MCP, webhook, and update flow</span>
+        </li>
+        <li>
+          <a href="guide.html#/local-development">local-development</a>
+          <span>Run and contribute to the monorepo</span>
+        </li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="container site-footer">
+    <a class="wordmark" href="./">PackUpdate</a>
+    <ul class="footer-links">
+      <li><a href="guide.html">Docs</a></li>
+      <li><a href="guide.html#/automation">Automation</a></li>
+      <li><a href="https://github.com/sthpratik/PackUpdate">GitHub</a></li>
+      <li><a href="https://www.npmjs.com/package/updatenpmpackages">npm</a></li>
+    </ul>
+    <p class="note">Open source package update tooling. No invented metrics on this page.</p>
+  </footer>
+
   <script>
-    window.$docsify = {
-      name: 'PackUpdate',
-      repo: 'https://github.com/sthpratik/PackUpdate',
-      coverpage: true,
-      loadNavbar: true,
-      loadSidebar: true,
-      subMaxLevel: 2,
-      auto2top: true,
-      search: {
-        placeholder: 'Search...',
-        noData: 'No results found',
-        depth: 3
+    (function () {
+      // Preserve old Docsify bookmarks: /#/page → /guide.html#/page
+      if (/^#\/.+/.test(location.hash)) {
+        location.replace("guide.html" + location.hash);
+        return;
       }
-    }
+      var root = document.querySelector("[data-install]");
+      if (!root) return;
+      var tabs = root.querySelectorAll("[data-tab]");
+      var panels = {
+        npm: document.getElementById("panel-npm"),
+        pip: document.getElementById("panel-pip")
+      };
+      tabs.forEach(function (tab) {
+        tab.addEventListener("click", function () {
+          var id = tab.getAttribute("data-tab");
+          tabs.forEach(function (t) {
+            t.setAttribute("aria-selected", t === tab ? "true" : "false");
+          });
+          Object.keys(panels).forEach(function (key) {
+            panels[key].hidden = key !== id;
+          });
+        });
+      });
+      root.querySelectorAll("[data-copy]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var text = btn.getAttribute("data-copy") || "";
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () {
+              btn.dataset.copied = "true";
+              btn.textContent = "Copied";
+              setTimeout(function () {
+                btn.dataset.copied = "false";
+                btn.textContent = "Copy";
+              }, 1400);
+            });
+          }
+        });
+      });
+    })();
   </script>
-  <!-- Docsify v4 -->
-  <script src="//cdn.jsdelivr.net/npm/docsify@4"></script>
-  <!-- Search plugin -->
-  <script src="//cdn.jsdelivr.net/npm/docsify/lib/plugins/search.min.js"></script>
-  <!-- Copy code plugin -->
-  <script src="//cdn.jsdelivr.net/npm/docsify-copy-code@2"></script>
-  <!-- Prism for syntax highlighting -->
-  <script src="//cdn.jsdelivr.net/npm/prismjs@1/components/prism-bash.min.js"></script>
-  <script src="//cdn.jsdelivr.net/npm/prismjs@1/components/prism-typescript.min.js"></script>
-  <script src="//cdn.jsdelivr.net/npm/prismjs@1/components/prism-json.min.js"></script>
-      <script type="module">
-      import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs";
-      mermaid.initialize({ startOnLoad: true });
-      window.mermaid = mermaid;
-    </script>
-    <script src="//unpkg.com/docsify-mermaid@2.0.1/dist/docsify-mermaid.js"></script>
 </body>
 </html>

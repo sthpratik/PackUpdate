@@ -8,9 +8,21 @@ export interface OutdatedPackage {
   latest: string;
 }
 
+export interface PackageAttempt {
+  name: string;
+  current: string;
+  wanted: string;
+  latest: string;
+  finalVersion: string;
+  status: 'updated' | 'reverted' | 'failed';
+  risk: 'safe' | 'risky';
+  error?: string;
+}
+
 export interface UpdateResult {
   updated: [string, string, string][]; // [packageName, oldVersion, newVersion]
   failed: string[];
+  details?: PackageAttempt[];
 }
 
 export interface SecurityReport {
