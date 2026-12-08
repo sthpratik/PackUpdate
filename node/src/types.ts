@@ -57,6 +57,7 @@ export interface CliArgs {
   dedupePackages: boolean;
   quietMode: boolean;
   passes: number;
+  extraTestScripts?: string;
   updateVersion?: string;
   // Automation flags
   automate?: boolean;

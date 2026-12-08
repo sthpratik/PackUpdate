@@ -21,6 +21,7 @@ def parse_cli_args():
     ticket_no_arg = next((arg for arg in flags if arg.startswith("--ticket-no=")), None)
     workspace_dir_arg = next((arg for arg in flags if arg.startswith("--workspace-dir=")), None)
     reviewers_arg = next((arg for arg in flags if arg.startswith("--reviewers=")), None)
+    extra_test_scripts_arg = next((arg for arg in flags if arg.startswith("--extra-test-scripts=")), None)
     
     return {
         'project_path': non_flags[0] if non_flags else os.getcwd(),
@@ -43,7 +44,8 @@ def parse_cli_args():
         'feature_branch': feature_branch_arg.split("=")[1] if feature_branch_arg else None,
         'ticket_no': ticket_no_arg.split("=")[1] if ticket_no_arg else None,
         'workspace_dir': workspace_dir_arg.split("=")[1] if workspace_dir_arg else os.getenv('PACKUPDATE_WORKSPACE_DIR', './temp-updates'),
-        'reviewers': reviewers_arg.split("=")[1] if reviewers_arg else os.getenv('PACKUPDATE_REVIEWERS')
+        'reviewers': reviewers_arg.split("=")[1] if reviewers_arg else os.getenv('PACKUPDATE_REVIEWERS'),
+        'extra_test_scripts': extra_test_scripts_arg.split("=", 1)[1] if extra_test_scripts_arg else os.getenv('PACKUPDATE_EXTRA_TEST_SCRIPTS')
     }
 
 def handle_special_flags():
@@ -79,6 +81,7 @@ Arguments:
 
 Options:
   --safe                   Enable safe mode (test updates before applying)
+  --extra-test-scripts=<list>  Extra npm scripts to run after npm test (comma-separated)
   --quiet                  Enable quiet mode (minimal console output)
   --interactive            Interactive mode for selective package updates
   --minor-only             Update only minor versions (1.2.x → 1.3.x, skip major updates)
@@ -110,6 +113,7 @@ Environment Variables:
   PACKUPDATE_BASE_BRANCH         Default base branch
   PACKUPDATE_WORKSPACE_DIR       Default workspace directory
   PACKUPDATE_REVIEWERS           Default reviewers (comma-separated)
+  PACKUPDATE_EXTRA_TEST_SCRIPTS  Extra npm scripts after npm test (comma-separated)
 
 Examples:
   # Basic usage

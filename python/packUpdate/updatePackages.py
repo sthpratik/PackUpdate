@@ -82,6 +82,14 @@ def run_tests(project_path, quiet_mode):
         write_log(f"ERROR: {error_msg}")
         raise Exception(error_msg)
 
+    extra = os.getenv("PACKUPDATE_EXTRA_TEST_SCRIPTS", "")
+    for script in [s.strip() for s in extra.split(",") if s.strip()]:
+        log(f"\nRunning {script}...")
+        if not execute_script_if_exist(project_path, script, quiet_mode):
+            error_msg = f"{script} failed."
+            write_log(f"ERROR: {error_msg}")
+            raise Exception(error_msg)
+
 def update_packages_in_order(outdated_packages, dependency_tree, project_path, safe_mode, quiet_mode):   
     """Update packages in the resolved order."""
     from .services.report_service import get_safe_packages_for_update
@@ -480,6 +488,11 @@ def main():
     passes = cli_args['passes']
     update_version = cli_args['update_version']
     automate = cli_args['automate']
+    extra_test_scripts = cli_args['extra_test_scripts']
+
+    # run_tests reads this env; the flag overrides it for this process
+    if extra_test_scripts is not None:
+        os.environ['PACKUPDATE_EXTRA_TEST_SCRIPTS'] = extra_test_scripts
 
     # Set up logging
     set_quiet_mode(quiet_mode)

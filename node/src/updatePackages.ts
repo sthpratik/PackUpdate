@@ -280,7 +280,12 @@ const main = async (): Promise<void> => {
 
   // Parse CLI arguments
   const cliArgs = parseCliArgs();
-  const { projectPath, safeMode, interactive, minorOnly, generateReport, removeUnused, dedupePackages, quietMode, passes, updateVersion, automate } = cliArgs;
+  const { projectPath, safeMode, interactive, minorOnly, generateReport, removeUnused, dedupePackages, quietMode, passes, updateVersion, automate, extraTestScripts } = cliArgs;
+
+  // runTests reads this env; the flag overrides it for this process
+  if (extraTestScripts !== undefined) {
+    process.env.PACKUPDATE_EXTRA_TEST_SCRIPTS = extraTestScripts;
+  }
 
   // Set up logging
   setQuietMode(quietMode);

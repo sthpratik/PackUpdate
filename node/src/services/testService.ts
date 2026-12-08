@@ -77,4 +77,20 @@ export const runTests = (projectPath: string, quietMode: boolean): void => {
     writeLog(`ERROR: ${errorMsg}`);
     throw new Error(errorMsg);
   }
+
+  // ponytail: comma-separated npm script names, skipped when absent from package.json.
+  // CI-only scripts (e.g. test:bamboo) are not covered by `npm test`.
+  const extraScripts = (process.env.PACKUPDATE_EXTRA_TEST_SCRIPTS || "")
+    .split(",")
+    .map((script) => script.trim())
+    .filter(Boolean);
+
+  for (const script of extraScripts) {
+    log(`\nRunning ${script}...`);
+    if (!executeScriptIfExists(projectPath, script, quietMode)) {
+      const errorMsg = `${script} failed.`;
+      writeLog(`ERROR: ${errorMsg}`);
+      throw new Error(errorMsg);
+    }
+  }
 };

@@ -55,11 +55,9 @@ const getBitbucketCloneUrl = async (baseUrl: string, repository: string, token?:
   const [workspace, repo] = repository.split('/');
   
   if (token) {
-    // Use HTTPS with token authentication for Bitbucket Server
-    // Format: https://x-token-auth:{token}@hostname/scm/workspace/repo.git
-    const urlWithoutProtocol = normalizedUrl.replace('https://', '').replace('http://', '');
-    const encodedToken = encodeURIComponent(token);
-    return `https://x-token-auth:${encodedToken}@${urlWithoutProtocol}/scm/${workspace.toLowerCase()}/${repo.toLowerCase()}.git`;
+    // Bitbucket Server/DC rejects the Cloud-style x-token-auth user; the token is
+    // sent as an Authorization: Bearer header instead (see setupWorkspace).
+    return `${normalizedUrl}/scm/${workspace.toLowerCase()}/${repo.toLowerCase()}.git`;
   }
   
   // Fallback without token (SSH)
@@ -146,7 +144,12 @@ export const setupWorkspace = async (config: AutomationConfig): Promise<GitOpera
     
     log(`📥 Cloning repository: ${cloneUrl}`);
     
-    execSync(`git clone "${cloneUrl}" .`, { 
+    // -c persists into the cloned repo's config, so the later push authenticates too
+    const authConfig = config.platform === 'bitbucket-server' && config.token
+      ? `-c http.extraHeader='Authorization: Bearer ${config.token}' `
+      : '';
+    
+    execSync(`git clone ${authConfig}"${cloneUrl}" .`, { 
       cwd: config.workspaceDir, 
       stdio: 'pipe'
     });

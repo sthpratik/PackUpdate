@@ -25,6 +25,7 @@ export const parseCliArgs = (): CliArgs => {
   const ticketNoArg = flags.find((arg) => arg.startsWith("--ticket-no="));
   const workspaceDirArg = flags.find((arg) => arg.startsWith("--workspace-dir="));
   const reviewersArg = flags.find((arg) => arg.startsWith("--reviewers="));
+  const extraTestScriptsArg = flags.find((arg) => arg.startsWith("--extra-test-scripts="));
   
   return {
     projectPath: nonFlags[0] || process.cwd(),
@@ -47,7 +48,10 @@ export const parseCliArgs = (): CliArgs => {
     featureBranch: featureBranchArg ? featureBranchArg.split("=")[1] : undefined,
     ticketNo: ticketNoArg ? ticketNoArg.split("=")[1] : undefined,
     workspaceDir: workspaceDirArg ? workspaceDirArg.split("=")[1] : process.env.PACKUPDATE_WORKSPACE_DIR || '/tmp/packupdate-workspace',
-    reviewers: reviewersArg ? reviewersArg.split("=")[1] : process.env.PACKUPDATE_REVIEWERS
+    reviewers: reviewersArg ? reviewersArg.split("=")[1] : process.env.PACKUPDATE_REVIEWERS,
+    extraTestScripts: extraTestScriptsArg
+      ? extraTestScriptsArg.split("=").slice(1).join("=")
+      : process.env.PACKUPDATE_EXTRA_TEST_SCRIPTS
   };
 };
 
@@ -92,6 +96,7 @@ Arguments:
 
 Options:
   --safe                   Enable safe mode (test updates before applying)
+  --extra-test-scripts=<list>  Extra npm scripts to run after npm test (comma-separated)
   --quiet                  Enable quiet mode (minimal console output)
   --interactive            Interactive mode for selective package updates
   --minor-only             Update only minor versions (1.2.x → 1.3.x, skip major updates)
@@ -123,6 +128,7 @@ Environment Variables:
   PACKUPDATE_BASE_BRANCH         Default base branch
   PACKUPDATE_WORKSPACE_DIR       Default workspace directory
   PACKUPDATE_REVIEWERS           Default reviewers (comma-separated)
+  PACKUPDATE_EXTRA_TEST_SCRIPTS  Extra npm scripts after npm test (comma-separated)
 
 Examples:
   # Basic usage
