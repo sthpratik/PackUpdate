@@ -18,6 +18,7 @@ interface UpdateRequestBody {
   minorOnly?: boolean;
   passes?: number;
   updateVersion?: 'major' | 'minor' | 'patch';
+  subprojects?: string[];
   async?: boolean;
 }
 
@@ -49,7 +50,8 @@ webhookRouter.post('/update', async (req: Request, res: Response, next: NextFunc
       safeMode: body.safeMode ?? true,
       minorOnly: body.minorOnly ?? false,
       passes: body.passes || 1,
-      updateVersion: body.updateVersion
+      updateVersion: body.updateVersion,
+      subprojects: body.subprojects
     };
     
     logger.info(`Update request received for ${updateRequest.repository}`);

@@ -1,7 +1,7 @@
 /**
  * Package update orchestration
  */
-import { UpdateResult, PackageAttempt } from "../types";
+import { UpdateResult, PackageAttempt, ProjectTarget } from "../types";
 import { log, writeLog } from "../utils/logger";
 import { getOutdatedPackages, getDependencyTree, installPackage } from "./packageService";
 import { resolveUpdateOrder } from "./dependencyService";
@@ -37,19 +37,27 @@ export const updatePackagesInPass = (
   projectPath: string, 
   safeMode: boolean, 
   minorOnly: boolean = false,
-  quietMode: boolean = false
+  quietMode: boolean = false,
+  target?: ProjectTarget
 ): UpdateResult => {
-  const outdatedPackages = getOutdatedPackages(projectPath, minorOnly);
+  const effectiveTarget: ProjectTarget = target || {
+    label: '.',
+    path: projectPath,
+    cwd: projectPath
+  };
+  const { cwd, workspace, path: packageDir, label: subproject } = effectiveTarget;
+
+  const outdatedPackages = getOutdatedPackages(cwd, minorOnly, workspace);
   if (Object.keys(outdatedPackages).length === 0) {
-    log("No outdated packages found.");
-    return { updated: [], failed: [] };
+    log(`No outdated packages found${subproject !== '.' ? ` in ${subproject}` : ''}.`);
+    return { updated: [], failed: [], details: [] };
   }
 
-  const dependencyTree = getDependencyTree(projectPath);
+  const dependencyTree = getDependencyTree(cwd, workspace);
   const originalOrder = resolveUpdateOrder(outdatedPackages, dependencyTree);
   
   // Get safe packages and prioritize them (pass outdated packages to avoid double call)
-  const safePackages = getSafePackagesForUpdate(outdatedPackages, projectPath);
+  const safePackages = getSafePackagesForUpdate(outdatedPackages, cwd);
   const updateOrder = prioritizeSafePackages(originalOrder, safePackages);
   
   log("\nFinal Update Order: " + updateOrder.join(", "));
@@ -65,7 +73,7 @@ export const updatePackagesInPass = (
     const isSafe = safePackages.includes(pkg);
     const risk: 'safe' | 'risky' = isSafe ? 'safe' : 'risky';
 
-    log(`\n${isSafe ? '✅' : '⚠️'} Updating ${pkg} (${risk})...`);
+    log(`\n${isSafe ? '✅' : '⚠️'} Updating ${pkg}${subproject !== '.' ? ` [${subproject}]` : ''} (${risk})...`);
     
     let finalVersion = originalVersion;
     let updateSuccessful = false;
@@ -77,8 +85,8 @@ export const updatePackagesInPass = (
       // Try latest version first
       try {
         log(`  Trying latest version ${latest}...`);
-        installPackage(pkg, latest, projectPath, quietMode);
-        runTests(projectPath, quietMode);
+        installPackage(pkg, latest, cwd, quietMode, workspace);
+        runTests(cwd, quietMode, workspace, packageDir);
         finalVersion = latest;
         updateSuccessful = true;
         log(`  ✅ Latest version ${latest} works!`);
@@ -90,8 +98,8 @@ export const updatePackagesInPass = (
         if (wanted !== latest && wanted !== originalVersion) {
           try {
             log(`  Trying wanted version ${wanted}...`);
-            installPackage(pkg, wanted, projectPath, quietMode);
-            runTests(projectPath, quietMode);
+            installPackage(pkg, wanted, cwd, quietMode, workspace);
+            runTests(cwd, quietMode, workspace, packageDir);
             finalVersion = wanted;
             updateSuccessful = true;
             log(`  ✅ Wanted version ${wanted} works!`);
@@ -105,8 +113,8 @@ export const updatePackagesInPass = (
         if (!updateSuccessful) {
           try {
             log(`  Reverting to original version ${originalVersion}...`);
-            installPackage(pkg, originalVersion, projectPath, quietMode);
-            runTests(projectPath, quietMode);
+            installPackage(pkg, originalVersion, cwd, quietMode, workspace);
+            runTests(cwd, quietMode, workspace, packageDir);
             finalVersion = originalVersion;
             log(`  ✅ Reverted to original version ${originalVersion}`);
           } catch (error) {
@@ -121,6 +129,7 @@ export const updatePackagesInPass = (
               finalVersion: originalVersion,
               status: 'failed',
               risk,
+              subproject,
               error: `${lastError || 'Update failed'}; revert failed: ${revertErr}`
             });
             writeLog(`FAILED: ${pkg} update failed completely`);
@@ -131,7 +140,7 @@ export const updatePackagesInPass = (
     } else {
       // Without safe mode, just try latest
       try {
-        installPackage(pkg, latest, projectPath, quietMode);
+        installPackage(pkg, latest, cwd, quietMode, workspace);
         finalVersion = latest;
         updateSuccessful = true;
       } catch (error) {
@@ -148,6 +157,7 @@ export const updatePackagesInPass = (
           finalVersion: originalVersion,
           status: 'failed',
           risk,
+          subproject,
           error: lastError
         });
         writeLog(`FAILED: ${pkg} update failed`);
@@ -165,7 +175,8 @@ export const updatePackagesInPass = (
         latest,
         finalVersion,
         status: 'updated',
-        risk
+        risk,
+        subproject
       });
       writeLog(`SUCCESS: Updated ${pkg} from ${originalVersion} to ${finalVersion} (${risk})`);
       log(`${pkg} updated successfully from ${originalVersion} to ${finalVersion}.`);
@@ -178,6 +189,7 @@ export const updatePackagesInPass = (
         finalVersion: originalVersion,
         status: 'reverted',
         risk,
+        subproject,
         error: lastError
       });
       log(`${pkg} remains at original version ${originalVersion}.`);

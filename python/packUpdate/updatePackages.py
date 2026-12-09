@@ -14,6 +14,7 @@ from .services.automation_service import (
     commit_and_push, create_pull_request, cleanup_workspace
 )
 from .services.version_service import VersionService
+from .services.workspace_discovery import discover_project_targets
 
 def validate_project_path(project_path):
     """Validate project path exists and is a directory"""
@@ -43,12 +44,12 @@ def resolve_update_order(outdated_packages, dependency_tree):
     
     return resolved_order
 
-def execute_script_if_exist(project_path, script_name, quiet_mode):
+def execute_script_if_exist(project_path, script_name, quiet_mode, workspace=None, package_dir=None):
     """Check if the project has a script in package.json."""
     import json
     import subprocess
     
-    package_json_path = os.path.join(project_path, "package.json")
+    package_json_path = os.path.join(package_dir or project_path, "package.json")
     if not os.path.isfile(package_json_path):
         return False
         
@@ -58,7 +59,8 @@ def execute_script_if_exist(project_path, script_name, quiet_mode):
         script_exists = script_name in package_data.get("scripts", {})
         returnCode = 0
         if script_exists:
-            script_execute = subprocess.run(["npm", "run", script_name], cwd=project_path, 
+            cmd = ["npm", "run", script_name] + ([f"--workspace={workspace}"] if workspace else [])
+            script_execute = subprocess.run(cmd, cwd=project_path, 
                                           capture_output=quiet_mode, text=True)
             returnCode = script_execute.returncode
         else:
@@ -71,12 +73,12 @@ def execute_script_if_exist(project_path, script_name, quiet_mode):
         write_log(f"ERROR: {error_msg}")
         return False
 
-def run_tests(project_path, quiet_mode):
+def run_tests(project_path, quiet_mode, workspace=None, package_dir=None):
     """Run build and test scripts"""
     log("\nRunning build...")
-    resultBuild = execute_script_if_exist(project_path, "build", quiet_mode)
+    resultBuild = execute_script_if_exist(project_path, "build", quiet_mode, workspace, package_dir)
     log("\nRunning tests...")
-    resultTest = execute_script_if_exist(project_path, "test", quiet_mode)
+    resultTest = execute_script_if_exist(project_path, "test", quiet_mode, workspace, package_dir)
     if resultBuild == False or resultTest == False:
         error_msg = "Tests failed."
         write_log(f"ERROR: {error_msg}")
@@ -85,7 +87,7 @@ def run_tests(project_path, quiet_mode):
     extra = os.getenv("PACKUPDATE_EXTRA_TEST_SCRIPTS", "")
     for script in [s.strip() for s in extra.split(",") if s.strip()]:
         log(f"\nRunning {script}...")
-        if not execute_script_if_exist(project_path, script, quiet_mode):
+        if not execute_script_if_exist(project_path, script, quiet_mode, workspace, package_dir):
             error_msg = f"{script} failed."
             write_log(f"ERROR: {error_msg}")
             raise Exception(error_msg)
@@ -187,33 +189,50 @@ def update_packages_in_order(outdated_packages, dependency_tree, project_path, s
         updated_packages.append((package, current_version, final_version))
     return updated_packages, failed_updates
 
-def run_update_process(project_path, safe_mode, passes, minor_only, quiet_mode, update_version=None):
-    """Execute update process with multiple passes"""
+def run_update_process(project_path, safe_mode, passes, minor_only, quiet_mode, update_version=None, subprojects=None):
+    """Execute update process with multiple passes across all discovered targets"""
     import subprocess
-    
+
+    targets = discover_project_targets(project_path, subprojects)
+    if not targets:
+        log(f"No package.json found under {project_path}.")
+        return
+
     all_updated_packages = []
     all_failed_updates = []
-    
-    for i in range(passes):
-        log(f"\n=== Pass {i + 1} ===")
-        outdated_packages = get_outdated_packages(project_path, minor_only)
-        if not outdated_packages:
-            log("No more outdated packages found.")
-            break
-        
-        dependency_tree = get_dependency_tree(project_path)
-        updated_packages, failed_updates = update_packages_in_order(outdated_packages, dependency_tree, project_path, safe_mode, quiet_mode)
-        all_updated_packages.append((i + 1, updated_packages))
-        all_failed_updates.extend(failed_updates)
-    
-    log("\nRunning final npm audit and build...")
-    subprocess.run(["npm", "audit", "fix"], cwd=project_path, capture_output=quiet_mode, text=True)
-    execute_script_if_exist(project_path, "build", quiet_mode)
+
+    for target in targets:
+        workspace = target.get('workspace')
+        if len(targets) > 1 or target['label'] != '.':
+            log(f"\n📦 Target subproject: {target['label']}{' (npm workspace)' if workspace else ''}")
+
+        target_updated = []
+        label_suffix = f" ({target['label']})" if target['label'] != '.' else ''
+        for i in range(passes):
+            log(f"\n=== Pass {i + 1}{label_suffix} ===")
+            outdated_packages = get_outdated_packages(target['cwd'], minor_only, workspace)
+            if not outdated_packages:
+                log("No more outdated packages found.")
+                break
+
+            dependency_tree = get_dependency_tree(target['cwd'], workspace)
+            if workspace:
+                result = run_single_update_pass(target['cwd'], safe_mode, minor_only, quiet_mode, target)
+                updated_packages, failed_updates = result['updated'], result['failed']
+            else:
+                updated_packages, failed_updates = update_packages_in_order(outdated_packages, dependency_tree, target['cwd'], safe_mode, quiet_mode)
+            all_updated_packages.append((i + 1, updated_packages))
+            target_updated.extend(updated_packages)
+            all_failed_updates.extend(failed_updates)
+
+        log("\nRunning final npm audit and build...")
+        subprocess.run(["npm", "audit", "fix"], cwd=target['cwd'], capture_output=quiet_mode, text=True)
+        execute_script_if_exist(target['cwd'], "build", quiet_mode, workspace, target['path'])
+
+        if update_version and target_updated:
+            VersionService.update_project_version(target['path'], update_version, quiet_mode)
+
     print_update_summary(all_updated_packages, all_failed_updates)
-    
-    # Update project version if requested and updates were successful
-    if update_version and any(updated_packages for _, updated_packages in all_updated_packages):
-        VersionService.update_project_version(project_path, update_version, quiet_mode)
 
 def print_update_summary(all_updated_packages, all_failed_updates):
     """Print the final summary of updated packages for standard update process."""
@@ -316,7 +335,11 @@ def handle_cleanup_operations(project_path, remove_unused, dedupe_packages, quie
 
 def execute_automation_workflow(cli_args):
     """Execute automation workflow"""
+    import json
     config = create_automation_config(cli_args)
+    all_results = []
+    created_pr_url = None
+    workspace_ready = False
     
     try:
         # Validate configuration
@@ -331,6 +354,7 @@ def execute_automation_workflow(cli_args):
         setup_result = setup_workspace(config)
         if not setup_result['success']:
             raise Exception(setup_result['message'])
+        workspace_ready = True
         
         # Generate initial report in the cloned repository
         log("\n📊 Generating pre-update report...")
@@ -355,29 +379,36 @@ def execute_automation_workflow(cli_args):
         except Exception as error:
             log(f"⚠️  Report generation failed: {error}")
         
-        # Execute package updates in the cloned repository
+        # Execute package updates in the cloned repository across all discovered targets
         log("\n🚀 Executing package updates...")
         minor_only = cli_args['minor_only']
         quiet_mode = cli_args['quiet_mode']
         passes = cli_args['passes']
         update_version = cli_args['update_version']
+        subprojects = cli_args.get('subprojects')
         safe_mode = True  # Always use safe mode for automation to ensure tests pass
         
         log("🛡️  Safe mode enabled for automation - tests will run after each update")
-        
-        all_results = []
-        for i in range(passes):
-            log(f"\n=== Pass {i + 1} ===")
-            result = run_single_update_pass(report_path, safe_mode, minor_only, quiet_mode)
-            all_results.append(result)
+        targets = discover_project_targets(report_path, subprojects)
+        log(f"📂 Discovered {len(targets)} project target(s): {', '.join(t['label'] for t in targets)}")
 
-            if not result.get('updated'):
-                log("No more outdated packages found.")
-                break
-        
-        # Update project version if requested and updates were successful
-        if update_version and any(result.get('updated') for result in all_results):
-            VersionService.update_project_version(report_path, update_version, quiet_mode)
+        for target in targets:
+            if len(targets) > 1 or target['label'] != '.':
+                log(f"\n📦 Updating subproject: {target['label']}{' (npm workspace)' if target.get('workspace') else ''}")
+            target_results = []
+            label_suffix = f" ({target['label']})" if target['label'] != '.' else ''
+            for i in range(passes):
+                log(f"\n=== Pass {i + 1}{label_suffix} ===")
+                result = run_single_update_pass(target['cwd'], safe_mode, minor_only, quiet_mode, target)
+                target_results.append(result)
+                all_results.append(result)
+
+                if not result.get('updated'):
+                    log("No more outdated packages found.")
+                    break
+
+            if update_version and any(r.get('updated') for r in target_results):
+                VersionService.update_project_version(target['path'], update_version, quiet_mode)
         
         # Print summary
         print_automation_summary(all_results, passes)
@@ -395,6 +426,7 @@ def execute_automation_workflow(cli_args):
         # Create pull request
         pr_result = create_pull_request(config, all_results, report_data)
         if pr_result['success'] and pr_result.get('pr_url'):
+            created_pr_url = pr_result['pr_url']
             log(f"✅ Pull request created: {pr_result['pr_url']}")
         else:
             log(f"⚠️  {pr_result['message']}")
@@ -405,41 +437,98 @@ def execute_automation_workflow(cli_args):
         log(f"❌ Automation workflow failed: {error}")
         raise error
     finally:
+        result_file = os.getenv('PACKUPDATE_RESULT_FILE')
+        if result_file:
+            try:
+                details = [d for r in all_results for d in r.get('details', [])]
+                passed = [
+                    {'name': d['name'], 'from': d['current'], 'to': d['finalVersion'], 'subproject': d.get('subproject', '.')}
+                    for d in details if d.get('status') == 'updated'
+                ]
+                failed = [
+                    {
+                        'name': d['name'], 'current': d['current'], 'wanted': d.get('wanted'),
+                        'latest': d.get('latest'), 'status': d['status'],
+                        'subproject': d.get('subproject', '.'), 'error': d.get('error')
+                    }
+                    for d in details if d.get('status') in ('failed', 'reverted')
+                ]
+                remaining = []
+                if workspace_ready:
+                    for target in discover_project_targets(config['workspace_dir'], cli_args.get('subprojects')):
+                        rem_map = get_outdated_packages(target['cwd'], cli_args['minor_only'], target.get('workspace'))
+                        for name, info in rem_map.items():
+                            cur_m = int(str(info.get('current', '0')).split('.')[0]) if str(info.get('current', '0')).split('.')[0].isdigit() else 0
+                            lat_m = int(str(info.get('latest', '0')).split('.')[0]) if str(info.get('latest', '0')).split('.')[0].isdigit() else 0
+                            remaining.append({
+                                'name': name,
+                                'current': info.get('current', ''),
+                                'wanted': info.get('wanted', ''),
+                                'latest': info.get('latest', ''),
+                                'isMajor': lat_m > cur_m,
+                                'subproject': target['label'],
+                            })
+                with open(result_file, 'w', encoding='utf-8') as f:
+                    json.dump({'passed': passed, 'failed': failed, 'remaining': remaining, 'prUrl': created_pr_url}, f, indent=2)
+            except Exception:
+                pass
         # Always cleanup workspace
         cleanup_workspace(config)
 
-def run_single_update_pass(project_path, safe_mode, minor_only, quiet_mode):
+def run_single_update_pass(project_path, safe_mode, minor_only, quiet_mode, target=None):
     """Run a single update pass and return results"""
-    outdated_packages = get_outdated_packages(project_path, minor_only)
+    workspace = target.get('workspace') if target else None
+    package_dir = target.get('path') if target else project_path
+    subproject = target.get('label', '.') if target else '.'
+
+    outdated_packages = get_outdated_packages(project_path, minor_only, workspace)
     
     if not outdated_packages:
-        return {'updated': [], 'failed': []}
+        return {'updated': [], 'failed': [], 'details': []}
     
-    dependency_tree = get_dependency_tree(project_path)
+    dependency_tree = get_dependency_tree(project_path, workspace)
     update_order = resolve_update_order(outdated_packages, dependency_tree)
     
     updated_packages = []
     failed_updates = []
+    details_list = []
     
     for package in update_order:
         details = outdated_packages[package]
         target_version = details['latest']
+        current_version = details.get('current', '')
+        wanted_version = details.get('wanted', target_version)
         
-        log(f"Updating {package} from {details['current']} to {target_version}...")
+        log(f"Updating {package}{f' [{subproject}]' if subproject != '.' else ''} from {current_version} to {target_version}...")
         
         try:
-            success = install_package(package, target_version, project_path, safe_mode, quiet_mode)
+            success = install_package(package, target_version, project_path, safe_mode, quiet_mode, workspace, package_dir)
             if success:
-                updated_packages.append((package, details['current'], target_version))
+                updated_packages.append((package, current_version, target_version))
+                details_list.append({
+                    'name': package, 'current': current_version, 'wanted': wanted_version,
+                    'latest': target_version, 'finalVersion': target_version,
+                    'status': 'updated', 'subproject': subproject
+                })
                 log(f"✅ Successfully updated {package}")
             else:
                 failed_updates.append(package)
+                details_list.append({
+                    'name': package, 'current': current_version, 'wanted': wanted_version,
+                    'latest': target_version, 'finalVersion': current_version,
+                    'status': 'failed', 'subproject': subproject
+                })
                 log(f"❌ Failed to update {package}")
         except Exception as error:
             failed_updates.append(package)
+            details_list.append({
+                'name': package, 'current': current_version, 'wanted': wanted_version,
+                'latest': target_version, 'finalVersion': current_version,
+                'status': 'failed', 'subproject': subproject, 'error': str(error)
+            })
             log(f"❌ Failed to update {package}: {error}")
     
-    return {'updated': updated_packages, 'failed': failed_updates}
+    return {'updated': updated_packages, 'failed': failed_updates, 'details': details_list}
 
 def print_automation_summary(all_results, passes):
     """Print final summary of all update passes for automation workflow"""
@@ -522,7 +611,7 @@ def main():
         return
     
     # Execute update process
-    run_update_process(project_path, safe_mode, passes, minor_only, quiet_mode, update_version)
+    run_update_process(project_path, safe_mode, passes, minor_only, quiet_mode, update_version, cli_args.get('subprojects'))
     
     # Log completion
     write_log(f"PackUpdate completed - Log file: {get_log_file()}")

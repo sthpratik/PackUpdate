@@ -5,9 +5,7 @@ services:
   packupdate:
     image: ${PACKUPDATE_IMAGE:-ghcr.io/sthpratik/packupdate:latest}
     ports:
-      - target: 3000
-        published: ${SERVICE_PORT:-3000}
-        mode: ingress
+      - "${PORT:-3000}:3000"
     environment:
       - NODE_ENV=${NODE_ENV:-production}
       - PORT=3000

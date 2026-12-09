@@ -6,6 +6,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { AutomationConfig, GitOperationResult, PullRequestData, UpdateResult } from "../types";
 import { log, writeLog } from "../utils/logger";
+import { discoverProjectTargets } from "./workspaceDiscovery";
 
 /**
  * Normalize Bitbucket server endpoint (remove trailing slash and /rest/api paths)
@@ -91,7 +92,8 @@ export const createAutomationConfig = (cliArgs: any): AutomationConfig => {
     ticketNo: cliArgs.ticketNo,
     workspaceDir: path.resolve(cliArgs.workspaceDir, `${repoName}_${timestamp}`),
     projectPath: cliArgs.projectPath,
-    reviewers: cliArgs.reviewers ? cliArgs.reviewers.split(',').map((r: string) => r.trim()) : []
+    reviewers: cliArgs.reviewers ? cliArgs.reviewers.split(',').map((r: string) => r.trim()) : [],
+    subprojects: cliArgs.subprojects
   };
 };
 
@@ -182,11 +184,27 @@ export const setupWorkspace = async (config: AutomationConfig): Promise<GitOpera
     });
     
     // Install dependencies (including devDependencies for build/test)
-    log(`📦 Installing dependencies...`);
-    execSync('npm install --include=dev', { 
-      cwd: config.workspaceDir, 
-      stdio: 'pipe' 
-    });
+    const targets = discoverProjectTargets(config.workspaceDir, config.subprojects);
+    if (targets.length === 0) {
+      throw new Error(`No package.json found in ${config.workspaceDir}`);
+    }
+
+    const usesWorkspaces = targets.some((t) => Boolean(t.workspace));
+    if (usesWorkspaces) {
+      log(`📦 Installing workspace dependencies at repo root (${targets.map((t) => t.label).join(', ')})...`);
+      execSync('npm install --include=dev', {
+        cwd: config.workspaceDir,
+        stdio: 'pipe'
+      });
+    } else {
+      for (const target of targets) {
+        log(`📦 Installing dependencies in ${target.label}...`);
+        execSync('npm install --include=dev', {
+          cwd: target.cwd,
+          stdio: 'pipe'
+        });
+      }
+    }
     
     return {
       success: true,

@@ -8,6 +8,13 @@ export interface OutdatedPackage {
   latest: string;
 }
 
+export interface ProjectTarget {
+  label: string;
+  path: string;
+  cwd: string;
+  workspace?: string;
+}
+
 export interface PackageAttempt {
   name: string;
   current: string;
@@ -16,6 +23,7 @@ export interface PackageAttempt {
   finalVersion: string;
   status: 'updated' | 'reverted' | 'failed';
   risk: 'safe' | 'risky';
+  subproject?: string;
   error?: string;
 }
 
@@ -70,6 +78,7 @@ export interface CliArgs {
   quietMode: boolean;
   passes: number;
   extraTestScripts?: string;
+  subprojects?: string[];
   updateVersion?: string;
   // Automation flags
   automate?: boolean;
@@ -95,6 +104,7 @@ export interface AutomationConfig {
   workspaceDir: string;
   projectPath: string;
   reviewers: string[];
+  subprojects?: string[];
 }
 
 export interface GitOperationResult {

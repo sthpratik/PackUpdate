@@ -250,6 +250,7 @@ export const renderReportDetail = (
           <table class="spec">
             <thead>
               <tr>
+                <th scope="col">Subproject</th>
                 <th scope="col">Package</th>
                 <th scope="col">Current</th>
                 <th scope="col">Wanted</th>
@@ -262,6 +263,7 @@ export const renderReportDetail = (
             <tbody>
               ${job.failed.map((pkg) => `
                 <tr>
+                  <td class="code">${escapeHtml(pkg.subproject || '.')}</td>
                   <td class="code code-accent">${escapeHtml(pkg.name)}</td>
                   <td class="code num">${escapeHtml(pkg.current)}</td>
                   <td class="code num">${escapeHtml(pkg.wanted || '-')}</td>
@@ -292,6 +294,7 @@ export const renderReportDetail = (
           <table class="spec">
             <thead>
               <tr>
+                <th scope="col">Subproject</th>
                 <th scope="col">Package</th>
                 <th scope="col">Current</th>
                 <th scope="col">Wanted</th>
@@ -302,6 +305,7 @@ export const renderReportDetail = (
             <tbody>
               ${job.remaining.map((pkg) => `
                 <tr>
+                  <td class="code">${escapeHtml(pkg.subproject || '.')}</td>
                   <td class="code code-accent">${escapeHtml(pkg.name)}</td>
                   <td class="code num">${escapeHtml(pkg.current)}</td>
                   <td class="code num">${escapeHtml(pkg.wanted)}</td>
@@ -330,6 +334,7 @@ export const renderReportDetail = (
           <table class="spec">
             <thead>
               <tr>
+                <th scope="col">Subproject</th>
                 <th scope="col">Package</th>
                 <th scope="col">Previous</th>
                 <th scope="col">Updated to</th>
@@ -339,6 +344,7 @@ export const renderReportDetail = (
             <tbody>
               ${job.passed.map((pkg) => `
                 <tr>
+                  <td class="code">${escapeHtml(pkg.subproject || '.')}</td>
                   <td class="code code-accent">${escapeHtml(pkg.name)}</td>
                   <td class="code num">${escapeHtml(pkg.from)}</td>
                   <td class="code num">${escapeHtml(pkg.to)}</td>

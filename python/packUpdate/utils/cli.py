@@ -22,6 +22,8 @@ def parse_cli_args():
     workspace_dir_arg = next((arg for arg in flags if arg.startswith("--workspace-dir=")), None)
     reviewers_arg = next((arg for arg in flags if arg.startswith("--reviewers=")), None)
     extra_test_scripts_arg = next((arg for arg in flags if arg.startswith("--extra-test-scripts=")), None)
+    subprojects_arg = next((arg for arg in flags if arg.startswith("--subprojects=")), None)
+    raw_subprojects = subprojects_arg.split("=", 1)[1] if subprojects_arg else os.getenv('PACKUPDATE_SUBPROJECTS')
     
     return {
         'project_path': non_flags[0] if non_flags else os.getcwd(),
@@ -45,7 +47,8 @@ def parse_cli_args():
         'ticket_no': ticket_no_arg.split("=")[1] if ticket_no_arg else None,
         'workspace_dir': workspace_dir_arg.split("=")[1] if workspace_dir_arg else os.getenv('PACKUPDATE_WORKSPACE_DIR', './temp-updates'),
         'reviewers': reviewers_arg.split("=")[1] if reviewers_arg else os.getenv('PACKUPDATE_REVIEWERS'),
-        'extra_test_scripts': extra_test_scripts_arg.split("=", 1)[1] if extra_test_scripts_arg else os.getenv('PACKUPDATE_EXTRA_TEST_SCRIPTS')
+        'extra_test_scripts': extra_test_scripts_arg.split("=", 1)[1] if extra_test_scripts_arg else os.getenv('PACKUPDATE_EXTRA_TEST_SCRIPTS'),
+        'subprojects': [s.strip() for s in raw_subprojects.split(",") if s.strip()] if raw_subprojects else None
     }
 
 def handle_special_flags():

@@ -13,21 +13,28 @@ import { log, writeLog, logCommand, logTestExecution } from "../utils/logger";
  * @param quietMode Whether to suppress output
  * @returns True if successful or script doesn't exist
  */
-export const executeScriptIfExists = (projectPath: string, scriptName: string, quietMode: boolean): boolean => {
-  const packageJsonPath = path.join(projectPath, "package.json");
+export const executeScriptIfExists = (
+  projectPath: string,
+  scriptName: string,
+  quietMode: boolean,
+  workspace?: string,
+  packageDir?: string
+): boolean => {
+  const packageJsonPath = path.join(packageDir || projectPath, "package.json");
   if (!fs.existsSync(packageJsonPath)) return false;
 
   try {
     const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, "utf-8"));
     if (packageJson.scripts && packageJson.scripts[scriptName]) {
-      const result = spawnSync("npm", ["run", scriptName], { 
+      const npmArgs = ["run", scriptName, ...(workspace ? [`--workspace=${workspace}`] : [])];
+      const result = spawnSync("npm", npmArgs, { 
         cwd: projectPath, 
         stdio: "pipe", // Always capture output for logging
         encoding: "utf-8"
       });
       
       // Log command details with full output
-      logCommand("npm", ["run", scriptName], projectPath, result);
+      logCommand("npm", npmArgs, projectPath, result);
       
       // Log the actual npm output to detailed log
       if (result.stdout) {
@@ -63,16 +70,21 @@ export const executeScriptIfExists = (projectPath: string, scriptName: string, q
  * @param projectPath Path to project
  * @param quietMode Whether to suppress output
  */
-export const runTests = (projectPath: string, quietMode: boolean): void => {
+export const runTests = (
+  projectPath: string,
+  quietMode: boolean,
+  workspace?: string,
+  packageDir?: string
+): void => {
   log("\nRunning build...");
-  if (!executeScriptIfExists(projectPath, "build", quietMode)) {
+  if (!executeScriptIfExists(projectPath, "build", quietMode, workspace, packageDir)) {
     const errorMsg = "Build failed.";
     writeLog(`ERROR: ${errorMsg}`);
     throw new Error(errorMsg);
   }
 
   log("\nRunning tests...");
-  if (!executeScriptIfExists(projectPath, "test", quietMode)) {
+  if (!executeScriptIfExists(projectPath, "test", quietMode, workspace, packageDir)) {
     const errorMsg = "Tests failed.";
     writeLog(`ERROR: ${errorMsg}`);
     throw new Error(errorMsg);
@@ -87,7 +99,7 @@ export const runTests = (projectPath: string, quietMode: boolean): void => {
 
   for (const script of extraScripts) {
     log(`\nRunning ${script}...`);
-    if (!executeScriptIfExists(projectPath, script, quietMode)) {
+    if (!executeScriptIfExists(projectPath, script, quietMode, workspace, packageDir)) {
       const errorMsg = `${script} failed.`;
       writeLog(`ERROR: ${errorMsg}`);
       throw new Error(errorMsg);

@@ -65,7 +65,7 @@ Edit `.env` with your configuration:
 
 ```bash
 # Service Configuration
-SERVICE_PORT=3000
+PORT=3000
 NODE_ENV=production
 LOG_LEVEL=info
 
@@ -532,7 +532,7 @@ services:
     container_name: packupdate-service
     restart: unless-stopped
     ports:
-      - "${SERVICE_PORT:-3000}:3000"
+      - "${PORT:-3000}:3000"
     environment:
       - NODE_ENV=${NODE_ENV:-production}
       - DEFAULT_PLATFORM=${DEFAULT_PLATFORM:-bitbucket-server}

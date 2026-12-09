@@ -36,6 +36,7 @@ export interface UpdateRequest {
   minorOnly?: boolean;
   passes?: number;
   updateVersion?: 'major' | 'minor' | 'patch';
+  subprojects?: string[];
 }
 
 export interface SanitizedRequestMeta {
@@ -48,6 +49,7 @@ export interface SanitizedRequestMeta {
   minorOnly?: boolean;
   passes?: number;
   updateVersion?: string;
+  subprojects?: string[];
 }
 
 export interface PassedPackage {
@@ -55,6 +57,7 @@ export interface PassedPackage {
   from: string;
   to: string;
   risk?: 'safe' | 'risky';
+  subproject?: string;
 }
 
 export interface FailedPackage {
@@ -64,6 +67,7 @@ export interface FailedPackage {
   latest?: string;
   status: 'failed' | 'reverted';
   risk?: 'safe' | 'risky';
+  subproject?: string;
   error?: string;
 }
 
@@ -73,6 +77,7 @@ export interface RemainingPackage {
   wanted: string;
   latest: string;
   isMajor: boolean;
+  subproject?: string;
 }
 
 export interface UpdateStatus {
@@ -107,7 +112,8 @@ const sanitizeRequest = (req: UpdateRequest): SanitizedRequestMeta => ({
   safeMode: req.safeMode,
   minorOnly: req.minorOnly,
   passes: req.passes,
-  updateVersion: req.updateVersion
+  updateVersion: req.updateVersion,
+  subprojects: req.subprojects
 });
 
 const isSafeJobId = (jobId: string): boolean => /^[a-zA-Z0-9_-]{1,128}$/.test(jobId);
@@ -393,6 +399,10 @@ export class UpdateService {
 
     if (request.updateVersion) {
       args.push(`--update-version=${request.updateVersion}`);
+    }
+
+    if (request.subprojects && request.subprojects.length > 0) {
+      args.push(`--subprojects=${request.subprojects.join(',')}`);
     }
 
     return args;

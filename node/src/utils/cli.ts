@@ -26,6 +26,10 @@ export const parseCliArgs = (): CliArgs => {
   const workspaceDirArg = flags.find((arg) => arg.startsWith("--workspace-dir="));
   const reviewersArg = flags.find((arg) => arg.startsWith("--reviewers="));
   const extraTestScriptsArg = flags.find((arg) => arg.startsWith("--extra-test-scripts="));
+  const subprojectsArg = flags.find((arg) => arg.startsWith("--subprojects="));
+  const rawSubprojects = subprojectsArg
+    ? subprojectsArg.split("=").slice(1).join("=")
+    : process.env.PACKUPDATE_SUBPROJECTS;
   
   return {
     projectPath: nonFlags[0] || process.cwd(),
@@ -51,7 +55,10 @@ export const parseCliArgs = (): CliArgs => {
     reviewers: reviewersArg ? reviewersArg.split("=")[1] : process.env.PACKUPDATE_REVIEWERS,
     extraTestScripts: extraTestScriptsArg
       ? extraTestScriptsArg.split("=").slice(1).join("=")
-      : process.env.PACKUPDATE_EXTRA_TEST_SCRIPTS
+      : process.env.PACKUPDATE_EXTRA_TEST_SCRIPTS,
+    subprojects: rawSubprojects
+      ? rawSubprojects.split(",").map((s) => s.trim()).filter(Boolean)
+      : undefined
   };
 };
 

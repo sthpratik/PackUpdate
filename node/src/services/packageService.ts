@@ -12,9 +12,14 @@ import { isMinorUpdate } from "../utils/version";
  * @param minorOnly Filter to only minor updates
  * @returns Record of outdated packages
  */
-export const getOutdatedPackages = (projectPath: string, minorOnly: boolean = false): Record<string, OutdatedPackage> => {
-  log(`🔍 Checking for outdated packages in: ${projectPath}`);
-  const result = spawnSync("npm", ["outdated", "--json"], { cwd: projectPath, encoding: "utf-8" });
+export const getOutdatedPackages = (
+  projectPath: string,
+  minorOnly: boolean = false,
+  workspace?: string
+): Record<string, OutdatedPackage> => {
+  log(`🔍 Checking for outdated packages in: ${projectPath}${workspace ? ` (workspace: ${workspace})` : ''}`);
+  const npmArgs = ["outdated", "--json", ...(workspace ? [`--workspace=${workspace}`] : [])];
+  const result = spawnSync("npm", npmArgs, { cwd: projectPath, encoding: "utf-8" });
 
   if (result.error) {
     const errorMsg = `Error running npm outdated: ${result.error}`;
@@ -33,9 +38,10 @@ export const getOutdatedPackages = (projectPath: string, minorOnly: boolean = fa
       const rawData = JSON.parse(result.stdout);
       let outdatedPackages: Record<string, OutdatedPackage> = {};
       
-      // Handle different npm outdated JSON formats
+      // Handle different npm outdated JSON formats (workspace queries may return arrays)
       for (const [pkg, details] of Object.entries(rawData)) {
-        const packageDetails = details as any;
+        const packageDetails = Array.isArray(details) ? details[0] : (details as any);
+        if (!packageDetails) continue;
         
         // Convert to our expected format
         outdatedPackages[pkg] = {
@@ -97,8 +103,9 @@ const printOutdatedPackages = (outdatedPackages: Record<string, OutdatedPackage>
 /**
  * Get dependency tree from npm
  */
-export const getDependencyTree = (projectPath: string): Record<string, any> => {
-  const result = spawnSync("npm", ["ls", "--json"], { cwd: projectPath, encoding: "utf-8" });
+export const getDependencyTree = (projectPath: string, workspace?: string): Record<string, any> => {
+  const npmArgs = ["ls", "--json", ...(workspace ? [`--workspace=${workspace}`] : [])];
+  const result = spawnSync("npm", npmArgs, { cwd: projectPath, encoding: "utf-8" });
 
   if (result.error) {
     const errorMsg = `Error running npm ls: ${result.error}`;
@@ -120,18 +127,25 @@ export const getDependencyTree = (projectPath: string): Record<string, any> => {
 /**
  * Install specific package version
  */
-export const installPackage = (packageName: string, version: string, projectPath: string, quietMode: boolean): void => {
-  log(`\nInstalling ${packageName}@${version}...`);
+export const installPackage = (
+  packageName: string,
+  version: string,
+  projectPath: string,
+  quietMode: boolean,
+  workspace?: string
+): void => {
+  log(`\nInstalling ${packageName}@${version}${workspace ? ` (workspace: ${workspace})` : ''}...`);
   
   // Use --include=dev to preserve devDependencies when NODE_ENV=production
-  const result = spawnSync("npm", ["install", "--include=dev", `${packageName}@${version}`], { 
+  const npmArgs = ["install", "--include=dev", `${packageName}@${version}`, ...(workspace ? [`--workspace=${workspace}`] : [])];
+  const result = spawnSync("npm", npmArgs, { 
     cwd: projectPath, 
     stdio: "pipe", // Always capture output for logging
     encoding: "utf-8"
   });
   
   // Log command details with full output
-  logCommand("npm", ["install", "--include=dev", `${packageName}@${version}`], projectPath, result);
+  logCommand("npm", npmArgs, projectPath, result);
   logPackageOperation("INSTALL", packageName, version, `Exit code: ${result.status}`);
   
   // Show output to console if not in quiet mode

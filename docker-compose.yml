@@ -9,9 +9,8 @@ services:
     container_name: packupdate-service
     restart: unless-stopped
     ports:
-      - target: 3000
-        published: ${SERVICE_PORT:-3000}
-        mode: host
+      # Host port from .env PORT (e.g. 3005); container always listens on 3000
+      - "${PORT:-3000}:3000"
     environment:
       - NODE_ENV=${NODE_ENV:-production}
       - PORT=3000

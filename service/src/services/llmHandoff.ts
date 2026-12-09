@@ -44,11 +44,11 @@ export const buildLlmPromptMarkdown = (job: UpdateStatus, baseUrl: string): stri
   if (job.failed.length === 0) {
     lines.push('None recorded.', '');
   } else {
-    lines.push('| Package | Current | Wanted | Latest | Outcome | Risk | Error |');
-    lines.push('| --- | --- | --- | --- | --- | --- | --- |');
+    lines.push('| Subproject | Package | Current | Wanted | Latest | Outcome | Risk | Error |');
+    lines.push('| --- | --- | --- | --- | --- | --- | --- | --- |');
     for (const pkg of job.failed) {
       const err = (pkg.error || 'Tests or install failed').replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').slice(0, 240);
-      lines.push(`| \`${pkg.name}\` | ${pkg.current} | ${pkg.wanted || '-'} | ${pkg.latest || '-'} | ${pkg.status} | ${pkg.risk || '-'} | ${err} |`);
+      lines.push(`| \`${pkg.subproject || '.'}\` | \`${pkg.name}\` | ${pkg.current} | ${pkg.wanted || '-'} | ${pkg.latest || '-'} | ${pkg.status} | ${pkg.risk || '-'} | ${err} |`);
     }
     lines.push('');
   }
@@ -57,10 +57,10 @@ export const buildLlmPromptMarkdown = (job: UpdateStatus, baseUrl: string): stri
   if (job.remaining.length === 0) {
     lines.push('No remaining outdated packages recorded.', '');
   } else {
-    lines.push('| Package | Current | Wanted | Latest | Type |');
-    lines.push('| --- | --- | --- | --- | --- |');
+    lines.push('| Subproject | Package | Current | Wanted | Latest | Type |');
+    lines.push('| --- | --- | --- | --- | --- | --- |');
     for (const pkg of job.remaining) {
-      lines.push(`| \`${pkg.name}\` | ${pkg.current} | ${pkg.wanted} | ${pkg.latest} | ${pkg.isMajor ? 'major (breaking)' : 'minor/patch'} |`);
+      lines.push(`| \`${pkg.subproject || '.'}\` | \`${pkg.name}\` | ${pkg.current} | ${pkg.wanted} | ${pkg.latest} | ${pkg.isMajor ? 'major (breaking)' : 'minor/patch'} |`);
     }
     lines.push('');
   }
@@ -70,7 +70,8 @@ export const buildLlmPromptMarkdown = (job: UpdateStatus, baseUrl: string): stri
     lines.push('No packages were updated in this run.', '');
   } else {
     for (const pkg of job.passed) {
-      lines.push(`- \`${pkg.name}\`: ${pkg.from} -> ${pkg.to}${pkg.risk ? ` (${pkg.risk})` : ''}`);
+      const scope = pkg.subproject && pkg.subproject !== '.' ? `[${pkg.subproject}] ` : '';
+      lines.push(`- ${scope}\`${pkg.name}\`: ${pkg.from} -> ${pkg.to}${pkg.risk ? ` (${pkg.risk})` : ''}`);
     }
     lines.push('');
   }

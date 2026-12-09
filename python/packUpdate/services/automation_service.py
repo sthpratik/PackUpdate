@@ -9,6 +9,7 @@ from datetime import datetime
 from urllib.parse import urlparse
 import requests
 from ..utils.logger import log, write_log
+from .workspace_discovery import discover_project_targets
 
 def normalize_bitbucket_endpoint(endpoint):
     """Normalize Bitbucket server endpoint (remove trailing slash and /rest/api paths)"""
@@ -73,7 +74,8 @@ def create_automation_config(cli_args):
         'ticket_no': cli_args['ticket_no'],
         'workspace_dir': os.path.abspath(os.path.join(cli_args['workspace_dir'], f"{repo_name}_{timestamp}")),
         'project_path': cli_args['project_path'],
-        'reviewers': cli_args['reviewers'].split(',') if cli_args['reviewers'] else []
+        'reviewers': cli_args['reviewers'].split(',') if cli_args['reviewers'] else [],
+        'subprojects': cli_args.get('subprojects')
     }
 
 def validate_automation_config(config):
@@ -132,9 +134,19 @@ def setup_workspace(config):
         subprocess.run(['git', 'checkout', '-b', config['feature_branch'], f"origin/{actual_base_branch}"], 
                       cwd=config['workspace_dir'], check=True, capture_output=True)
         
-        # Install dependencies to ensure npm outdated works correctly
-        log("📦 Installing dependencies...")
-        subprocess.run(['npm', 'install'], cwd=config['workspace_dir'], check=True, capture_output=True)
+        # Install dependencies across discovered project targets
+        targets = discover_project_targets(config['workspace_dir'], config.get('subprojects'))
+        if not targets:
+            raise ValueError(f"No package.json found in {config['workspace_dir']}")
+
+        uses_workspaces = any(t.get('workspace') for t in targets)
+        if uses_workspaces:
+            log(f"📦 Installing workspace dependencies at repo root ({', '.join(t['label'] for t in targets)})...")
+            subprocess.run(['npm', 'install', '--include=dev'], cwd=config['workspace_dir'], check=True, capture_output=True)
+        else:
+            for target in targets:
+                log(f"📦 Installing dependencies in {target['label']}...")
+                subprocess.run(['npm', 'install', '--include=dev'], cwd=target['cwd'], check=True, capture_output=True)
         
         return {'success': True, 'message': f"Workspace setup complete: {config['workspace_dir']}", 'branch_created': True}
         

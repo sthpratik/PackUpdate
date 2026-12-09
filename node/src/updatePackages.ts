@@ -8,6 +8,7 @@ import { UpdateResult } from "./types";
 import { setQuietMode, writeLog, log, getLogFile, getDetailedLogFile } from "./utils/logger";
 import { parseCliArgs, handleSpecialFlags } from "./utils/cli";
 import { updatePackagesInPass, printFinalSummary } from "./services/updateService";
+import { discoverProjectTargets } from "./services/workspaceDiscovery";
 import { generateComprehensiveReport } from "./services/reportService";
 import { removeUnusedPackages, dedupePackages } from "./services/cleanupService";
 import { InteractiveService } from "./services/interactiveService";
@@ -70,27 +71,39 @@ const executeUpdateProcess = (
   minorOnly: boolean, 
   quietMode: boolean, 
   passes: number,
-  updateVersion?: string
+  updateVersion?: string,
+  subprojects?: string[]
 ): void => {
-  const allResults: UpdateResult[] = [];
-  
-  for (let i = 0; i < passes; i++) {
-    log(`\n=== Pass ${i + 1} ===`);
-    const result = updatePackagesInPass(projectPath, safeMode, minorOnly, quietMode);
-    allResults.push(result);
+  const targets = discoverProjectTargets(projectPath, subprojects);
+  if (targets.length === 0) {
+    log(`No package.json found under ${projectPath}.`);
+    return;
+  }
 
-    if (result.updated.length === 0) {
-      log("No more outdated packages found.");
-      break;
+  const allResults: UpdateResult[] = [];
+  for (const target of targets) {
+    if (targets.length > 1 || target.label !== '.') {
+      log(`\n📦 Target subproject: ${target.label}${target.workspace ? ' (npm workspace)' : ''}`);
+    }
+    const targetResults: UpdateResult[] = [];
+    for (let i = 0; i < passes; i++) {
+      log(`\n=== Pass ${i + 1}${target.label !== '.' ? ` (${target.label})` : ''} ===`);
+      const result = updatePackagesInPass(target.cwd, safeMode, minorOnly, quietMode, target);
+      targetResults.push(result);
+      allResults.push(result);
+
+      if (result.updated.length === 0) {
+        log("No more outdated packages found.");
+        break;
+      }
+    }
+
+    if (updateVersion && targetResults.some(result => result.updated.length > 0)) {
+      VersionService.updateProjectVersion(target.path, updateVersion, quietMode);
     }
   }
 
   printFinalSummary(allResults, passes);
-  
-  // Update project version if requested and updates were successful
-  if (updateVersion && allResults.some(result => result.updated.length > 0)) {
-    VersionService.updateProjectVersion(projectPath, updateVersion, quietMode);
-  }
 };
 
 /**
@@ -151,27 +164,35 @@ const executeAutomationWorkflow = async (cliArgs: any): Promise<void> => {
       log(`⚠️  Report generation failed: ${error}`);
     }
     
-    // Execute package updates in the cloned repository
+    // Execute package updates in the cloned repository across all discovered targets
     log("\n🚀 Executing package updates...");
-    const { minorOnly, quietMode, passes, updateVersion } = cliArgs;
+    const { minorOnly, quietMode, passes, updateVersion, subprojects } = cliArgs;
     const safeMode = true; // Always use safe mode for automation to ensure tests pass
     
     log("🛡️  Safe mode enabled for automation - tests will run after each update");
-    
-    for (let i = 0; i < passes; i++) {
-      log(`\n=== Pass ${i + 1} ===`);
-      const result = updatePackagesInPass(reportPath, safeMode, minorOnly, quietMode);
-      allResults.push(result);
+    const targets = discoverProjectTargets(reportPath, subprojects);
+    log(`📂 Discovered ${targets.length} project target(s): ${targets.map((t) => t.label).join(', ')}`);
 
-      if (result.updated.length === 0) {
-        log("No more outdated packages found.");
-        break;
+    for (const target of targets) {
+      if (targets.length > 1 || target.label !== '.') {
+        log(`\n📦 Updating subproject: ${target.label}${target.workspace ? ' (npm workspace)' : ''}`);
       }
-    }
-    
-    // Update project version if requested and updates were successful
-    if (updateVersion && allResults.some(result => result.updated.length > 0)) {
-      VersionService.updateProjectVersion(reportPath, updateVersion, quietMode);
+      const targetResults: UpdateResult[] = [];
+      for (let i = 0; i < passes; i++) {
+        log(`\n=== Pass ${i + 1}${target.label !== '.' ? ` (${target.label})` : ''} ===`);
+        const result = updatePackagesInPass(target.cwd, safeMode, minorOnly, quietMode, target);
+        targetResults.push(result);
+        allResults.push(result);
+
+        if (result.updated.length === 0) {
+          log("No more outdated packages found.");
+          break;
+        }
+      }
+
+      if (updateVersion && targetResults.some(result => result.updated.length > 0)) {
+        VersionService.updateProjectVersion(target.path, updateVersion, quietMode);
+      }
     }
     
     // Print summary
@@ -213,7 +234,7 @@ const executeAutomationWorkflow = async (cliArgs: any): Promise<void> => {
         const attempts = allResults.flatMap((r) => r.details || []);
         const passed = attempts
           .filter((a) => a.status === 'updated')
-          .map((a) => ({ name: a.name, from: a.current, to: a.finalVersion, risk: a.risk }));
+          .map((a) => ({ name: a.name, from: a.current, to: a.finalVersion, risk: a.risk, subproject: a.subproject }));
         const failed = attempts
           .filter((a) => a.status === 'failed' || a.status === 'reverted')
           .map((a) => ({
@@ -223,20 +244,28 @@ const executeAutomationWorkflow = async (cliArgs: any): Promise<void> => {
             latest: a.latest,
             status: a.status,
             risk: a.risk,
+            subproject: a.subproject,
             error: a.error
           }));
-        const remainingMap = workspaceReady ? getOutdatedPackages(config.workspaceDir, cliArgs.minorOnly) : {};
-        const remaining = Object.entries(remainingMap).map(([name, info]) => {
-          const curMajor = parseInt((info.current || '0').split('.')[0], 10);
-          const latMajor = parseInt((info.latest || '0').split('.')[0], 10);
-          return {
-            name,
-            current: info.current,
-            wanted: info.wanted,
-            latest: info.latest,
-            isMajor: !Number.isNaN(curMajor) && !Number.isNaN(latMajor) && latMajor > curMajor
-          };
-        });
+        const remaining: Array<{ name: string; current: string; wanted: string; latest: string; isMajor: boolean; subproject: string }> = [];
+        if (workspaceReady) {
+          const targets = discoverProjectTargets(config.workspaceDir, cliArgs.subprojects);
+          for (const target of targets) {
+            const remainingMap = getOutdatedPackages(target.cwd, cliArgs.minorOnly, target.workspace);
+            for (const [name, info] of Object.entries(remainingMap)) {
+              const curMajor = parseInt((info.current || '0').split('.')[0], 10);
+              const latMajor = parseInt((info.latest || '0').split('.')[0], 10);
+              remaining.push({
+                name,
+                current: info.current,
+                wanted: info.wanted,
+                latest: info.latest,
+                isMajor: !Number.isNaN(curMajor) && !Number.isNaN(latMajor) && latMajor > curMajor,
+                subproject: target.label
+              });
+            }
+          }
+        }
         fs.writeFileSync(
           process.env.PACKUPDATE_RESULT_FILE,
           JSON.stringify({ passed, failed, remaining, prUrl: createdPrUrl }, null, 2),
@@ -323,7 +352,7 @@ const main = async (): Promise<void> => {
 
   // Parse CLI arguments
   const cliArgs = parseCliArgs();
-  const { projectPath, safeMode, interactive, minorOnly, generateReport, removeUnused, dedupePackages, quietMode, passes, updateVersion, automate, extraTestScripts } = cliArgs;
+  const { projectPath, safeMode, interactive, minorOnly, generateReport, removeUnused, dedupePackages, quietMode, passes, updateVersion, automate, extraTestScripts, subprojects } = cliArgs;
 
   // runTests reads this env; the flag overrides it for this process
   if (extraTestScripts !== undefined) {
@@ -362,7 +391,7 @@ const main = async (): Promise<void> => {
   }
 
   // Execute update process
-  executeUpdateProcess(projectPath, safeMode, minorOnly, quietMode, passes, updateVersion);
+  executeUpdateProcess(projectPath, safeMode, minorOnly, quietMode, passes, updateVersion, subprojects);
 
   // Log completion
   writeLog(`PackUpdate completed - Log file: ${getLogFile()}`);
