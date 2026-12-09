@@ -13,6 +13,7 @@ services:
       - "${PORT:-3000}:3000"
     environment:
       - NODE_ENV=${NODE_ENV:-production}
+      - REPORTS_DIR=/tmp/packupdate-workspace/reports
       - PORT=3000
       - LOG_LEVEL=${LOG_LEVEL:-info}
       - VERBOSE_LOGS=${VERBOSE_LOGS:-false}

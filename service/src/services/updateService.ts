@@ -18,9 +18,9 @@ const getBitbucketToken = (): string | undefined => {
 
 const getReportsDir = (): string => {
   if (process.env.REPORTS_DIR) return process.env.REPORTS_DIR;
-  return process.env.NODE_ENV === 'production'
-    ? '/tmp/packupdate-workspace/reports'
-    : path.resolve(process.cwd(), 'reports');
+  // Same root as CLI workspaces (PACKUPDATE_WORKSPACE_DIR) so reports survive redeploys on the volume
+  const workspace = process.env.PACKUPDATE_WORKSPACE_DIR || '/tmp/packupdate-workspace';
+  return path.join(workspace, 'reports');
 };
 
 export interface UpdateRequest {
