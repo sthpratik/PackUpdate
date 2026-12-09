@@ -2,6 +2,7 @@
 Git automation service for PackUpdate Python
 """
 import os
+import re
 import subprocess
 import json
 import shutil
@@ -10,6 +11,56 @@ from urllib.parse import urlparse
 import requests
 from ..utils.logger import log, write_log
 from .workspace_discovery import discover_project_targets
+
+_TARBALL_SUFFIX = re.compile(r'/((?:@[^/]+/)?[^/]+/-/[^/]+\.tgz)$')
+_RESOLVED_RE = re.compile(r'"resolved"\s*:\s*"(https?://[^"]+)"')
+
+
+def rewrite_resolved_url(resolved: str, registry: str) -> str:
+    """Map a lockfile tarball URL onto the configured registry base (no path doubling)."""
+    base = registry.rstrip('/')
+    try:
+        path = urlparse(resolved).path
+    except Exception:
+        return resolved
+    match = _TARBALL_SUFFIX.search(path)
+    if not match:
+        return resolved
+    return f'{base}/{match.group(1)}'
+
+
+def rewrite_lockfile_resolved_urls(project_path: str) -> bool:
+    """Rewrite package-lock resolved URLs to the project's npm registry."""
+    try:
+        registry = subprocess.run(
+            ['npm', 'config', 'get', 'registry'],
+            cwd=project_path, check=True, capture_output=True, text=True
+        ).stdout.strip()
+    except Exception:
+        return False
+    if not registry or registry == 'null':
+        return False
+
+    changed = False
+    for name in ('package-lock.json', 'npm-shrinkwrap.json'):
+        lock_path = os.path.join(project_path, name)
+        if not os.path.exists(lock_path):
+            continue
+        with open(lock_path, 'r', encoding='utf-8') as f:
+            raw = f.read()
+
+        def _replace(match):
+            resolved = match.group(1)
+            next_url = rewrite_resolved_url(resolved, registry)
+            return match.group(0) if next_url == resolved else f'"resolved": "{next_url}"'
+
+        updated = _RESOLVED_RE.sub(_replace, raw)
+        if updated != raw:
+            with open(lock_path, 'w', encoding='utf-8') as f:
+                f.write(updated)
+            changed = True
+    return changed
+
 
 def normalize_bitbucket_endpoint(endpoint):
     """Normalize Bitbucket server endpoint (remove trailing slash and /rest/api paths)"""
@@ -142,12 +193,15 @@ def setup_workspace(config):
         uses_workspaces = any(t.get('workspace') for t in targets)
         if uses_workspaces:
             log(f"📦 Installing workspace dependencies at repo root ({', '.join(t['label'] for t in targets)})...")
-            # replace-registry-host=always: lockfile "resolved" URLs may point at a dead old registry host
-            subprocess.run(['npm', 'install', '--include=dev', '--replace-registry-host=always'], cwd=config['workspace_dir'], check=True, capture_output=True)
+            if rewrite_lockfile_resolved_urls(config['workspace_dir']):
+                log('🔄 Rewrote package-lock resolved URLs to match project registry')
+            subprocess.run(['npm', 'install', '--include=dev'], cwd=config['workspace_dir'], check=True, capture_output=True)
         else:
             for target in targets:
                 log(f"📦 Installing dependencies in {target['label']}...")
-                subprocess.run(['npm', 'install', '--include=dev', '--replace-registry-host=always'], cwd=target['cwd'], check=True, capture_output=True)
+                if rewrite_lockfile_resolved_urls(target['cwd']):
+                    log(f"🔄 Rewrote package-lock resolved URLs in {target['label']}")
+                subprocess.run(['npm', 'install', '--include=dev'], cwd=target['cwd'], check=True, capture_output=True)
         
         return {'success': True, 'message': f"Workspace setup complete: {config['workspace_dir']}", 'branch_created': True}
         

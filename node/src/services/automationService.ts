@@ -7,6 +7,7 @@ import * as path from "path";
 import { AutomationConfig, GitOperationResult, PullRequestData, UpdateResult } from "../types";
 import { log, writeLog } from "../utils/logger";
 import { discoverProjectTargets } from "./workspaceDiscovery";
+import { rewriteLockfileResolvedUrls } from "./lockfileRegistry";
 
 /**
  * Normalize Bitbucket server endpoint (remove trailing slash and /rest/api paths)
@@ -192,15 +193,20 @@ export const setupWorkspace = async (config: AutomationConfig): Promise<GitOpera
     const usesWorkspaces = targets.some((t) => Boolean(t.workspace));
     if (usesWorkspaces) {
       log(`📦 Installing workspace dependencies at repo root (${targets.map((t) => t.label).join(', ')})...`);
-      // replace-registry-host=always: lockfile "resolved" URLs may point at a dead old registry host
-      execSync('npm install --include=dev --replace-registry-host=always', {
+      if (rewriteLockfileResolvedUrls(config.workspaceDir)) {
+        log(`🔄 Rewrote package-lock resolved URLs to match project registry`);
+      }
+      execSync('npm install --include=dev', {
         cwd: config.workspaceDir,
         stdio: 'pipe'
       });
     } else {
       for (const target of targets) {
         log(`📦 Installing dependencies in ${target.label}...`);
-        execSync('npm install --include=dev --replace-registry-host=always', {
+        if (rewriteLockfileResolvedUrls(target.cwd)) {
+          log(`🔄 Rewrote package-lock resolved URLs in ${target.label}`);
+        }
+        execSync('npm install --include=dev', {
           cwd: target.cwd,
           stdio: 'pipe'
         });
