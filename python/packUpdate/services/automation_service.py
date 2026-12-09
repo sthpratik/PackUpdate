@@ -142,11 +142,12 @@ def setup_workspace(config):
         uses_workspaces = any(t.get('workspace') for t in targets)
         if uses_workspaces:
             log(f"📦 Installing workspace dependencies at repo root ({', '.join(t['label'] for t in targets)})...")
-            subprocess.run(['npm', 'install', '--include=dev'], cwd=config['workspace_dir'], check=True, capture_output=True)
+            # replace-registry-host=always: lockfile "resolved" URLs may point at a dead old registry host
+            subprocess.run(['npm', 'install', '--include=dev', '--replace-registry-host=always'], cwd=config['workspace_dir'], check=True, capture_output=True)
         else:
             for target in targets:
                 log(f"📦 Installing dependencies in {target['label']}...")
-                subprocess.run(['npm', 'install', '--include=dev'], cwd=target['cwd'], check=True, capture_output=True)
+                subprocess.run(['npm', 'install', '--include=dev', '--replace-registry-host=always'], cwd=target['cwd'], check=True, capture_output=True)
         
         return {'success': True, 'message': f"Workspace setup complete: {config['workspace_dir']}", 'branch_created': True}
         

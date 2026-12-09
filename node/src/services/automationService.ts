@@ -192,14 +192,15 @@ export const setupWorkspace = async (config: AutomationConfig): Promise<GitOpera
     const usesWorkspaces = targets.some((t) => Boolean(t.workspace));
     if (usesWorkspaces) {
       log(`📦 Installing workspace dependencies at repo root (${targets.map((t) => t.label).join(', ')})...`);
-      execSync('npm install --include=dev', {
+      // replace-registry-host=always: lockfile "resolved" URLs may point at a dead old registry host
+      execSync('npm install --include=dev --replace-registry-host=always', {
         cwd: config.workspaceDir,
         stdio: 'pipe'
       });
     } else {
       for (const target of targets) {
         log(`📦 Installing dependencies in ${target.label}...`);
-        execSync('npm install --include=dev', {
+        execSync('npm install --include=dev --replace-registry-host=always', {
           cwd: target.cwd,
           stdio: 'pipe'
         });
